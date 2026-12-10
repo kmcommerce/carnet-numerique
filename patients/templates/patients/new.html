@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Register patient — Carnet Numérique{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h1>Register new patient</h1>
+        <p class="muted">A unique patient code will be assigned automatically.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/" class="btn btn-secondary">← Cancel</a>
+    </div>
+</div>
+
+<form method="post" class="card">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <h2>Identity</h2>
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="{{ form.first_name.id_for_label }}">First name <span class="required">*</span></label>
+            {{ form.first_name }}
+            {% if form.first_name.errors %}<div class="error">{{ form.first_name.errors }}</div>{% endif %}
+        </div>
+        <div class="field">
+            <label for="{{ form.last_name.id_for_label }}">Last name <span class="required">*</span></label>
+            {{ form.last_name }}
+            {% if form.last_name.errors %}<div class="error">{{ form.last_name.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="{{ form.date_of_birth.id_for_label }}">Date of birth</label>
+            {{ form.date_of_birth }}
+            <div class="help">Optional.</div>
+            {% if form.date_of_birth.errors %}<div class="error">{{ form.date_of_birth.errors }}</div>{% endif %}
+        </div>
+        <div class="field">
+            <label>Sex</label>
+            <div class="radio-group">
+                {% for choice in form.sex %}
+                    <label class="radio-inline">{{ choice.tag }} {{ choice.choice_label }}</label>
+                {% endfor %}
+            </div>
+            {% if form.sex.errors %}<div class="error">{{ form.sex.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="{{ form.phone.id_for_label }}">Phone</label>
+            {{ form.phone }}
+            <div class="help">Local (677 11 22 33) or international (+237…). Stored canonically.</div>
+            {% if form.phone.errors %}<div class="error">{{ form.phone.errors }}</div>{% endif %}
+        </div>
+        <div class="field">
+            <label for="{{ form.national_id.id_for_label }}">National ID (CNI)</label>
+            {{ form.national_id }}
+            <div class="help">Optional.</div>
+            {% if form.national_id.errors %}<div class="error">{{ form.national_id.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <h2>Address</h2>
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="{{ form.quartier.id_for_label }}">Quartier</label>
+            {{ form.quartier }}
+            {% if form.quartier.errors %}<div class="error">{{ form.quartier.errors }}</div>{% endif %}
+        </div>
+        <div class="field">
+            <label for="{{ form.city.id_for_label }}">City</label>
+            {{ form.city }}
+            {% if form.city.errors %}<div class="error">{{ form.city.errors }}</div>{% endif %}
+        </div>
+    </div>
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="{{ form.region.id_for_label }}">Region</label>
+            {{ form.region }}
+            {% if form.region.errors %}<div class="error">{{ form.region.errors }}</div>{% endif %}
+        </div>
+        <div class="field">
+            <label for="{{ form.landmark.id_for_label }}">Landmark</label>
+            {{ form.landmark }}
+            {% if form.landmark.errors %}<div class="error">{{ form.landmark.errors }}</div>{% endif %}
+        </div>
+    </div>
+    <div class="field">
+        <label for="{{ form.address_notes.id_for_label }}">Address notes</label>
+        {{ form.address_notes }}
+        {% if form.address_notes.errors %}<div class="error">{{ form.address_notes.errors }}</div>{% endif %}
+    </div>
+
+    <h2>Consent</h2>
+    <div class="field">
+        <label class="checkbox-inline">
+            {{ form.consent_given }}
+            <span>Patient has given informed consent for their medical record to be stored digitally. <span class="required">*</span></span>
+        </label>
+        {% if form.consent_given.errors %}<div class="error">{{ form.consent_given.errors }}</div>{% endif %}
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Register patient</button>
+        <a href="/" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+{% endblock %}

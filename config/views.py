@@ -1,13 +1,15 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
+from patients.forms import PatientForm
 from patients.models import Patient
+from prescriptions.models import Prescription
 
 
 @login_required
 def home(request):
-    """Home + patient search."""
     q = (request.GET.get("q") or "").strip()
     if q:
         phone_digits = "".join(ch for ch in q if ch.isdigit())
@@ -33,12 +35,10 @@ def home(request):
 
 @login_required
 def patient_detail(request, patient_id):
-    """Full patient record."""
     patient = get_object_or_404(Patient, pk=patient_id)
     visits = patient.visits.select_related("facility", "staff").prefetch_related(
         "prescriptions", "lab_results"
     ).order_by("-visit_date")[:30]
-    from prescriptions.models import Prescription
     prescriptions = (
         Prescription.objects
         .filter(visit__patient=patient)
@@ -48,12 +48,26 @@ def patient_detail(request, patient_id):
     vaccinations = patient.vaccinations.order_by("-date_given")[:20]
     qr_data_uri = _patient_qr_data_uri(patient)
     return render(request, "patients/detail.html", {
-        "patient": patient,
-        "visits": visits,
-        "prescriptions": prescriptions,
-        "vaccinations": vaccinations,
-        "qr_data_uri": qr_data_uri,
+        "patient": patient, "visits": visits, "prescriptions": prescriptions,
+        "vaccinations": vaccinations, "qr_data_uri": qr_data_uri,
     })
+
+
+@login_required
+def patient_new(request):
+    """Register a new patient. On success, redirect to their detail page."""
+    if request.method == "POST":
+        form = PatientForm(request.POST)
+        if form.is_valid():
+            patient = form.save()
+            messages.success(
+                request,
+                f"Patient {patient.last_name} {patient.first_name} registered — code {patient.patient_code}.",
+            )
+            return redirect("patient_detail", patient_id=patient.id)
+    else:
+        form = PatientForm()
+    return render(request, "patients/new.html", {"form": form})
 
 
 def _patient_qr_data_uri(patient):
@@ -67,11 +81,6 @@ def _patient_qr_data_uri(patient):
     buf = BytesIO()
     img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-
-
-@login_required
-def patient_new_stub(request):
-    return render(request, "stubs/coming_soon.html", {"feature": "Patient registration"})
 
 
 @login_required
