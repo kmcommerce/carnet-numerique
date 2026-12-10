@@ -1,23 +1,20 @@
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 
 from patients.models import Patient
 
 
 @login_required
 def home(request):
-    """Home + patient search. The 'find in 60 seconds' page."""
+    """Home + patient search."""
     q = (request.GET.get("q") or "").strip()
-
     if q:
         phone_digits = "".join(ch for ch in q if ch.isdigit())
         if phone_digits.startswith("237") and len(phone_digits) > 3:
             phone_digits = phone_digits[3:]
         if phone_digits.startswith("0") and len(phone_digits) > 1:
             phone_digits = phone_digits[1:]
-
         query = (
             Q(patient_code__istartswith=q)
             | Q(national_id__iexact=q)
@@ -26,33 +23,57 @@ def home(request):
         )
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
-
         patients = Patient.objects.filter(query).order_by("last_name", "first_name")[:50]
         is_search = True
     else:
         patients = Patient.objects.order_by("-created_at")[:20]
         is_search = False
-
-    return render(request, "home.html", {
-        "q": q,
-        "patients": patients,
-        "is_search": is_search,
-    })
+    return render(request, "home.html", {"q": q, "patients": patients, "is_search": is_search})
 
 
 @login_required
-def patient_detail_stub(request, patient_id):
-    """Placeholder — Step 3.3 will implement the full detail page."""
-    raise Http404("Patient detail page is coming in Step 3.3.")
+def patient_detail(request, patient_id):
+    """Full patient record."""
+    patient = get_object_or_404(Patient, pk=patient_id)
+    visits = patient.visits.select_related("facility", "staff").prefetch_related(
+        "prescriptions", "lab_results"
+    ).order_by("-visit_date")[:30]
+    from prescriptions.models import Prescription
+    prescriptions = (
+        Prescription.objects
+        .filter(visit__patient=patient)
+        .select_related("visit")
+        .order_by("-visit__visit_date", "-created_at")[:20]
+    )
+    vaccinations = patient.vaccinations.order_by("-date_given")[:20]
+    qr_data_uri = _patient_qr_data_uri(patient)
+    return render(request, "patients/detail.html", {
+        "patient": patient,
+        "visits": visits,
+        "prescriptions": prescriptions,
+        "vaccinations": vaccinations,
+        "qr_data_uri": qr_data_uri,
+    })
+
+
+def _patient_qr_data_uri(patient):
+    import base64
+    from io import BytesIO
+    import qrcode
+    qr = qrcode.QRCode(version=None, box_size=6, border=2)
+    qr.add_data(str(patient.qr_token))
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 @login_required
 def patient_new_stub(request):
-    """Placeholder — Step 3.4 will implement the registration form."""
     return render(request, "stubs/coming_soon.html", {"feature": "Patient registration"})
 
 
 @login_required
 def visit_new_stub(request):
-    """Placeholder — Step 3.5 will implement the add-visit form."""
     return render(request, "stubs/coming_soon.html", {"feature": "Add visit"})

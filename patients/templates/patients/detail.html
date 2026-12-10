@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.last_name }} {{ patient.first_name }} — Carnet Numérique{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h1>{{ patient.last_name }} {{ patient.first_name }}</h1>
+        <p class="muted">
+            <code>{{ patient.patient_code }}</code>
+            {% if patient.national_id %} &middot; CNI: <code>{{ patient.national_id }}</code>{% endif %}
+        </p>
+    </div>
+    <div class="page-actions">
+        <a href="/visits/new/?patient_id={{ patient.id }}" class="btn btn-primary">+ Add visit</a>
+        <a href="/" class="btn btn-secondary">← Back to search</a>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div>
+        <div class="card">
+            <h2>Demographics</h2>
+            <dl class="kv">
+                <dt>Date of birth</dt>
+                <dd>{% if patient.date_of_birth %}{{ patient.date_of_birth|date:"Y-m-d" }}{% else %}<span class="muted">—</span>{% endif %}</dd>
+                <dt>Sex</dt>
+                <dd>{{ patient.get_sex_display|default:"—" }}</dd>
+                <dt>Phone</dt>
+                <dd>{% if patient.phone_display %}{{ patient.phone_display }}{% else %}<span class="muted">—</span>{% endif %}</dd>
+            </dl>
+        </div>
+        <div class="card">
+            <h2>Address</h2>
+            <dl class="kv">
+                <dt>Quartier</dt><dd>{{ patient.quartier|default:"—" }}</dd>
+                <dt>City</dt><dd>{{ patient.city|default:"—" }}</dd>
+                <dt>Region</dt><dd>{{ patient.get_region_display|default:"—" }}</dd>
+                <dt>Landmark</dt><dd>{{ patient.landmark|default:"—" }}</dd>
+            </dl>
+        </div>
+        <div class="card">
+            <h2>Consent</h2>
+            {% if patient.consent_given %}
+                <div class="alert alert-info">Consent recorded{% if patient.consent_date %} on {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
+            {% else %}
+                <div class="alert alert-warning"><strong>Consent not recorded.</strong> This patient's record should not be used for care until consent is documented.</div>
+            {% endif %}
+        </div>
+        <div class="card qr-card">
+            <h2>Patient QR</h2>
+            <img src="{{ qr_data_uri }}" alt="Patient QR code" width="180" height="180">
+            <p class="muted small">Show this QR at reception to check in.</p>
+            <p class="muted small"><code>{{ patient.qr_token }}</code></p>
+        </div>
+    </div>
+    <div>
+        <div class="card">
+            <h2>Visits <span class="muted">({{ visits|length }})</span></h2>
+            {% if visits %}
+                <table class="data-table">
+                    <thead><tr><th>Date</th><th>Facility</th><th>Diagnosis</th></tr></thead>
+                    <tbody>
+                        {% for v in visits %}
+                            <tr><td>{{ v.visit_date|date:"Y-m-d H:i" }}</td><td>{{ v.facility.code }}</td><td>{{ v.diagnosis|default:"—"|truncatechars:60 }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="muted">No visits recorded.</p>
+                <p><a href="/visits/new/?patient_id={{ patient.id }}" class="btn btn-primary">Record the first visit</a></p>
+            {% endif %}
+        </div>
+        <div class="card">
+            <h2>Recent prescriptions <span class="muted">({{ prescriptions|length }})</span></h2>
+            {% if prescriptions %}
+                <table class="data-table">
+                    <thead><tr><th>Visit date</th><th>Drug</th><th>Dosage</th><th>Days</th></tr></thead>
+                    <tbody>
+                        {% for p in prescriptions %}
+                            <tr>
+                                <td>{{ p.visit.visit_date|date:"Y-m-d" }}</td>
+                                <td>{{ p.drug_name }}</td>
+                                <td>{{ p.dosage|default:"—" }}</td>
+                                <td>{{ p.duration_days|default:"—" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="muted">No prescriptions yet.</p>
+            {% endif %}
+        </div>
+        <div class="card">
+            <h2>Vaccinations <span class="muted">({{ vaccinations|length }})</span></h2>
+            {% if vaccinations %}
+                <table class="data-table">
+                    <thead><tr><th>Date</th><th>Vaccine</th><th>Dose</th></tr></thead>
+                    <tbody>
+                        {% for v in vaccinations %}
+                            <tr><td>{{ v.date_given|date:"Y-m-d" }}</td><td>{{ v.vaccine_name }}</td><td>{{ v.dose_number|default:"—" }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="muted">No vaccinations recorded.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
