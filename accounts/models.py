@@ -15,6 +15,10 @@ class Staff(models.Model):
         on_delete=models.CASCADE,
         related_name="staff_profile",
     )
+    full_name = models.CharField(
+        max_length=200,
+        help_text="Staff member's full name, as it should appear on records.",
+    )
     facility = models.ForeignKey(
         "facilities.Facility",
         on_delete=models.PROTECT,
@@ -25,8 +29,15 @@ class Staff(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["user__username"]
+        ordering = ["full_name"]
         verbose_name_plural = "Staff"
 
+    def save(self, *args, **kwargs):
+        if not self.full_name and self.user_id:
+            self.full_name = (
+                self.user.get_full_name() or self.user.get_username()
+            )
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"{self.user.get_full_name() or self.user.username} — {self.get_role_display()} @ {self.facility.code}"
+        return f"{self.full_name} — {self.get_role_display()} @ {self.facility.code}"
