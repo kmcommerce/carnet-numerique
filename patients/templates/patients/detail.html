@@ -41,12 +41,19 @@
         </div>
         <div class="card">
             <h2>Consent</h2>
-            {% if patient.consent_given %}
+            {% if patient.consent_status == "given" %}
                 <div class="alert alert-info">Consent recorded{% if patient.consent_date %} on {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
+            {% elif patient.consent_status == "declined" %}
+                <div class="alert alert-error">
+                    <strong>Consent declined.</strong>
+                    {% if patient.consent_cannot_reason %}Reason: {{ patient.get_consent_cannot_reason_display }}.{% endif %}
+                    Record retained for legal/clinical reasons.
+                </div>
             {% else %}
                 <div class="alert alert-warning">
-                    <strong>Consent not recorded.</strong>
-                    This patient's record should not be used for care until consent is documented.
+                    <strong>Consent pending</strong>
+                    {% if patient.consent_cannot_reason %}— {{ patient.get_consent_cannot_reason_display }}{% endif %}.
+                    Care can proceed; document consent when possible.
                 </div>
                 <form method="post" action="/patients/{{ patient.id }}/consent/" style="margin-top:8px;">
                     {% csrf_token %}

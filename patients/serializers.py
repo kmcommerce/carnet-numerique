@@ -8,6 +8,9 @@ from .models import Patient
 class PatientSerializer(serializers.ModelSerializer):
     region_display = serializers.CharField(source="get_region_display", read_only=True)
     sex_display = serializers.CharField(source="get_sex_display", read_only=True)
+    consent_status_display = serializers.CharField(source="get_consent_status_display", read_only=True)
+    consent_cannot_reason_display = serializers.CharField(source="get_consent_cannot_reason_display", read_only=True)
+    consent_label = serializers.CharField(read_only=True)
     full_name = serializers.SerializerMethodField()
     phone_display = serializers.SerializerMethodField()
 
@@ -20,7 +23,9 @@ class PatientSerializer(serializers.ModelSerializer):
             "phone", "phone_display",
             "quartier", "city", "region", "region_display",
             "landmark", "address_notes",
-            "consent_given", "consent_date",
+            "consent_status", "consent_status_display",
+            "consent_cannot_reason", "consent_cannot_reason_display",
+            "consent_label", "consent_date",
             "is_test_data", "created_at", "updated_at",
         )
         read_only_fields = (

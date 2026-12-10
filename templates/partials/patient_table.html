@@ -6,6 +6,7 @@
             <th>Phone</th>
             <th>Date of birth</th>
             <th>Region</th>
+            <th>Consent</th>
             <th></th>
         </tr>
     </thead>
@@ -17,6 +18,15 @@
                 <td>{% if p.phone_display %}{{ p.phone_display }}{% else %}—{% endif %}</td>
                 <td>{% if p.date_of_birth %}{{ p.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</td>
                 <td>{{ p.get_region_display|default:"—" }}</td>
+                <td>
+                    {% if p.consent_status == "given" %}
+                        <span class="badge badge-ok">✓ Consent OK</span>
+                    {% elif p.consent_status == "declined" %}
+                        <span class="badge badge-declined">✕ Declined</span>
+                    {% else %}
+                        <span class="badge badge-warning">⚠ Pending</span>
+                    {% endif %}
+                </td>
                 <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Open</a></td>
             </tr>
         {% endfor %}

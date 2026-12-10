@@ -265,3 +265,9 @@ form h2:first-of-type { margin-top: 0; }
 .consent-warning-card h2 {
     color: var(--warning);
 }
+
+.badge-declined {
+    background: #fde7e6;
+    color: var(--danger);
+    border: 1px solid #f3c6c3;
+}

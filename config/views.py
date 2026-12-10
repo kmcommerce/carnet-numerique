@@ -17,7 +17,6 @@ from visits.models import Visit
 
 @login_required
 def home(request):
-    """Home + patient search + dashboard."""
     q = (request.GET.get("q") or "").strip()
 
     if q:
@@ -36,7 +35,6 @@ def home(request):
             query |= Q(phone__icontains=phone_digits)
         patients = Patient.objects.filter(query).order_by("last_name", "first_name")[:50]
 
-        # Log search only if results were found
         if patients:
             audit(request, AuditLog.Action.SEARCH, description=f"q={q!r} matched {patients.__len__()}")
 
@@ -53,8 +51,9 @@ def home(request):
         .order_by("-visit_date")[:20]
     )
     recent_patients = Patient.objects.order_by("-created_at")[:20]
+    # Consent "missing" = anything not given
     missing_consent = (
-        Patient.objects.filter(consent_given=False)
+        Patient.objects.exclude(consent_status=Patient.ConsentStatus.GIVEN)
         .order_by("-created_at")[:10]
     )
 
@@ -149,17 +148,18 @@ def visit_new(request):
 
 @login_required
 def patient_record_consent(request, patient_id):
-    """Mark a patient's consent as recorded (POST only)."""
+    """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
     if request.method != "POST":
         messages.error(request, "Consent must be recorded via the form.")
         return redirect("patient_detail", patient_id=patient_id)
 
     patient = get_object_or_404(Patient, pk=patient_id)
-    if not patient.consent_given:
-        patient.consent_given = True
+    if patient.consent_status != Patient.ConsentStatus.GIVEN:
+        patient.consent_status = Patient.ConsentStatus.GIVEN
+        patient.consent_cannot_reason = ""
         patient.consent_date = _date.today()
-        patient.save(update_fields=["consent_given", "consent_date", "updated_at"])
+        patient.save(update_fields=["consent_status", "consent_cannot_reason", "consent_date", "updated_at"])
         audit(request, AuditLog.Action.UPDATE, patient=patient, description="consent recorded")
         messages.success(
             request,

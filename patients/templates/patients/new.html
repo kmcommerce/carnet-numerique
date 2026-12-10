@@ -99,11 +99,20 @@
 
     <h2>Consent</h2>
     <div class="field">
-        <label class="checkbox-inline">
-            {{ form.consent_given }}
-            <span>Patient has given informed consent for their medical record to be stored digitally. <span class="required">*</span></span>
-        </label>
-        {% if form.consent_given.errors %}<div class="error">{{ form.consent_given.errors }}</div>{% endif %}
+        <label>Consent status <span class="required">*</span></label>
+        <div class="radio-group">
+            {% for choice in form.consent_status %}
+                <label class="radio-inline">{{ choice.tag }} {{ choice.choice_label }}</label>
+            {% endfor %}
+        </div>
+        {% if form.consent_status.errors %}<div class="error">{{ form.consent_status.errors }}</div>{% endif %}
+    </div>
+
+    <div class="field">
+        <label for="{{ form.consent_cannot_reason.id_for_label }}">If Pending or Declined, why?</label>
+        {{ form.consent_cannot_reason }}
+        <div class="help">Required when consent is Pending or Declined.</div>
+        {% if form.consent_cannot_reason.errors %}<div class="error">{{ form.consent_cannot_reason.errors }}</div>{% endif %}
     </div>
 
     <div class="form-actions">

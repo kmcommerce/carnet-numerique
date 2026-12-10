@@ -23,6 +23,20 @@ class Patient(models.Model):
         FEMALE = "F", "Female"
         OTHER = "O", "Other / Not specified"
 
+    class ConsentStatus(models.TextChoices):
+        GIVEN = "given", "Given"
+        PENDING = "pending", "Pending (patient unable to consent)"
+        DECLINED = "declined", "Declined"
+
+    class ConsentReason(models.TextChoices):
+        COMA = "coma", "Unconscious / coma"
+        MINOR = "minor", "Minor, no guardian present"
+        COGNITIVE = "cognitive", "Cognitive impairment"
+        EMERGENCY = "emergency", "Emergency / trauma"
+        LANGUAGE = "language", "Language barrier / interpreter needed"
+        REFUSED = "refused", "Patient declined consent"
+        OTHER = "other", "Other"
+
     # Identity
     patient_code = models.CharField(max_length=20, unique=True, db_index=True, blank=True)
     qr_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -43,15 +57,27 @@ class Patient(models.Model):
         help_text="Stored canonically as 9 digits (e.g. 677112233). +237 and leading 0 are stripped.",
     )
 
-    # Cameroon-style address (reuses Region from facilities)
+    # Cameroon-style address
     quartier = models.CharField(max_length=120, blank=True, help_text="Neighborhood or village")
     city = models.CharField(max_length=120, blank=True)
     region = models.CharField(max_length=2, choices=Region.choices, blank=True)
     landmark = models.CharField(max_length=200, blank=True, help_text="e.g. 'près de l'école publique'")
     address_notes = models.TextField(blank=True)
 
-    # Consent
-    consent_given = models.BooleanField(default=False)
+    # Consent — 3-state model
+    consent_status = models.CharField(
+        max_length=20,
+        choices=ConsentStatus.choices,
+        default=ConsentStatus.PENDING,
+        db_index=True,
+        help_text="Given / Pending (unable to consent) / Declined",
+    )
+    consent_cannot_reason = models.CharField(
+        max_length=20,
+        choices=ConsentReason.choices,
+        blank=True,
+        help_text="Required when consent is Pending or Declined.",
+    )
     consent_date = models.DateField(null=True, blank=True)
 
     # Bookkeeping
@@ -64,6 +90,7 @@ class Patient(models.Model):
         indexes = [
             models.Index(fields=["national_id"]),
             models.Index(fields=["phone"]),
+            models.Index(fields=["consent_status"]),
         ]
 
     def save(self, *args, **kwargs):
@@ -75,19 +102,29 @@ class Patient(models.Model):
                     break
             else:
                 raise RuntimeError("Could not generate a unique patient_code after 10 attempts")
-        # Normalize phone
         if self.phone:
             self.phone = normalize_phone(self.phone)
         super().save(*args, **kwargs)
 
+    # ------------------------------------------------------------------
+    # Convenience properties
+    # ------------------------------------------------------------------
+    @property
+    def consent_given(self):
+        """Backward-compatible boolean: True if consent status is GIVEN."""
+        return self.consent_status == self.ConsentStatus.GIVEN
+
+    @property
+    def consent_label(self):
+        """Short label for badges."""
+        if self.consent_status == self.ConsentStatus.GIVEN:
+            return "✓ Consent OK"
+        if self.consent_status == self.ConsentStatus.DECLINED:
+            return "✕ Declined"
+        # pending
+        if self.consent_cannot_reason:
+            return f"⚠ Pending ({self.get_consent_cannot_reason_display()})"
+        return "⚠ Pending"
+
     def __str__(self):
         return f"{self.patient_code} — {self.last_name} {self.first_name}"
-
-
-def _phone_display(self):
-    from common.phone import format_phone_for_display
-    return format_phone_for_display(self.phone)
-
-
-# Attach as a property to Patient (keeps the class definition intact)
-Patient.phone_display = property(_phone_display)
