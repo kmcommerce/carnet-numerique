@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from common.phone import format_phone_for_display, normalize_phone
+
 from .models import Patient
 
 
@@ -7,13 +9,15 @@ class PatientSerializer(serializers.ModelSerializer):
     region_display = serializers.CharField(source="get_region_display", read_only=True)
     sex_display = serializers.CharField(source="get_sex_display", read_only=True)
     full_name = serializers.SerializerMethodField()
+    phone_display = serializers.SerializerMethodField()
 
     class Meta:
         model = Patient
         fields = (
             "id", "patient_code", "qr_token", "national_id",
             "first_name", "last_name", "full_name",
-            "date_of_birth", "sex", "sex_display", "phone",
+            "date_of_birth", "sex", "sex_display",
+            "phone", "phone_display",
             "quartier", "city", "region", "region_display",
             "landmark", "address_notes",
             "consent_given", "consent_date",
@@ -26,8 +30,13 @@ class PatientSerializer(serializers.ModelSerializer):
     def get_full_name(self, obj):
         return f"{obj.first_name} {obj.last_name}".strip()
 
+    def get_phone_display(self, obj):
+        return format_phone_for_display(obj.phone)
+
     def validate_phone(self, value):
-        # Loose validation: Cameroon mobile numbers may be +237XXXXXXXXX or 6XXXXXXXX
-        if value and not any(ch.isdigit() for ch in value):
-            raise serializers.ValidationError("Phone must contain digits.")
-        return value
+        if value:
+            normalized = normalize_phone(value)
+            if not normalized:
+                raise serializers.ValidationError("Invalid phone number.")
+            return normalized
+        return ""

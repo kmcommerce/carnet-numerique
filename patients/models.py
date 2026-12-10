@@ -4,6 +4,7 @@ from datetime import date
 
 from django.db import models
 
+from common.phone import normalize_phone
 from facilities.models import Region
 
 
@@ -37,7 +38,10 @@ class Patient(models.Model):
     # Demographics
     date_of_birth = models.DateField(null=True, blank=True)
     sex = models.CharField(max_length=1, choices=Sex.choices, blank=True)
-    phone = models.CharField(max_length=40, blank=True, db_index=True)
+    phone = models.CharField(
+        max_length=40, blank=True, db_index=True,
+        help_text="Stored canonically as 9 digits (e.g. 677112233). +237 and leading 0 are stripped.",
+    )
 
     # Cameroon-style address (reuses Region from facilities)
     quartier = models.CharField(max_length=120, blank=True, help_text="Neighborhood or village")
@@ -71,6 +75,9 @@ class Patient(models.Model):
                     break
             else:
                 raise RuntimeError("Could not generate a unique patient_code after 10 attempts")
+        # Normalize phone
+        if self.phone:
+            self.phone = normalize_phone(self.phone)
         super().save(*args, **kwargs)
 
     def __str__(self):

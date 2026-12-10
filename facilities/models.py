@@ -1,5 +1,7 @@
 from django.db import models
 
+from common.phone import normalize_phone
+
 
 class Region(models.TextChoices):
     """Cameroon's 10 administrative regions."""
@@ -39,6 +41,11 @@ class Facility(models.Model):
     class Meta:
         ordering = ["name"]
         verbose_name_plural = "Facilities"
+
+    def save(self, *args, **kwargs):
+        if self.phone:
+            self.phone = normalize_phone(self.phone)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} ({self.code})"
