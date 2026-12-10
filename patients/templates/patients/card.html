@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Patient card — {{ patient.patient_code }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background: #eee;
+            margin: 0;
+            padding: 20px;
+            color: #1e1e1e;
+        }
+
+        .card {
+            width: 85mm;
+            height: 55mm;
+            background: #fff;
+            border: 1px solid #999;
+            border-radius: 6px;
+            padding: 5mm;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            grid-template-rows: auto 1fr;
+            gap: 4mm;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .card-header {
+            grid-column: 1 / -1;
+            font-size: 9pt;
+            font-weight: 600;
+            color: #1e6f5c;
+            border-bottom: 1px solid #1e6f5c;
+            padding-bottom: 2mm;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        .card-header .code {
+            font-family: "Courier New", monospace;
+            font-size: 11pt;
+            color: #155344;
+        }
+
+        .card-body {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card-body .name {
+            font-size: 13pt;
+            font-weight: 700;
+            line-height: 1.15;
+            margin-bottom: 2mm;
+        }
+        .card-body .meta {
+            font-size: 8pt;
+            color: #555;
+            line-height: 1.4;
+        }
+        .card-body .meta strong { color: #1e1e1e; }
+        .card-body .hint {
+            font-size: 7pt;
+            color: #888;
+            margin-top: 2mm;
+        }
+
+        .card-qr {
+            align-self: center;
+        }
+        .card-qr img {
+            width: 22mm;
+            height: 22mm;
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        .screen-controls {
+            text-align: center;
+            margin: 20px auto;
+            padding: 12px;
+            max-width: 85mm;
+            background: #fff;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #555;
+        }
+        .screen-controls button, .screen-controls a {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 8px 16px;
+            background: #1e6f5c;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .screen-controls a.back {
+            background: #fff;
+            color: #1e1e1e;
+            border: 1px solid #999;
+        }
+
+        @media print {
+            body {
+                background: #fff;
+                padding: 0;
+                margin: 0;
+            }
+            .screen-controls { display: none; }
+            .card {
+                box-shadow: none;
+                border: 1px solid #333;
+                margin: 0;
+                page-break-after: avoid;
+            }
+            @page { size: A4; margin: 15mm; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="screen-controls">
+    Print this card on A4 paper and cut it out.
+    <br>
+    <button onclick="window.print()">🖨 Print</button>
+    <a href="/patients/{{ patient.id }}/" class="back">← Back to patient</a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span>Carnet Numérique — Patient Card</span>
+        <span class="code">{{ patient.patient_code }}</span>
+    </div>
+
+    <div class="card-body">
+        <div>
+            <div class="name">{{ patient.last_name }} {{ patient.first_name }}</div>
+            <div class="meta">
+                {% if patient.date_of_birth %}<strong>DOB:</strong> {{ patient.date_of_birth|date:"Y-m-d" }}<br>{% endif %}
+                {% if patient.get_sex_display %}<strong>Sex:</strong> {{ patient.get_sex_display }}<br>{% endif %}
+                {% if patient.phone_display %}<strong>Phone:</strong> {{ patient.phone_display }}{% endif %}
+            </div>
+        </div>
+        <div class="hint">Show this card at any participating clinic.</div>
+    </div>
+
+    <div class="card-qr">
+        <img src="{{ qr_data_uri }}" alt="QR">
+    </div>
+</div>
+
+</body>
+</html>

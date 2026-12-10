@@ -118,3 +118,14 @@ def _patient_qr_data_uri(patient):
     buf = BytesIO()
     img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+@login_required
+def patient_card(request, patient_id):
+    """Print-friendly patient card."""
+    patient = get_object_or_404(Patient, pk=patient_id)
+    qr_data_uri = _patient_qr_data_uri(patient)
+    return render(request, "patients/card.html", {
+        "patient": patient,
+        "qr_data_uri": qr_data_uri,
+    })
