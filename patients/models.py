@@ -82,3 +82,12 @@ class Patient(models.Model):
 
     def __str__(self):
         return f"{self.patient_code} — {self.last_name} {self.first_name}"
+
+
+def _phone_display(self):
+    from common.phone import format_phone_for_display
+    return format_phone_for_display(self.phone)
+
+
+# Attach as a property to Patient (keeps the class definition intact)
+Patient.phone_display = property(_phone_display)

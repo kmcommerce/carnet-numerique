@@ -1,19 +1,54 @@
 {% extends "base.html" %}
 {% block title %}Home — Carnet Numérique{% endblock %}
 {% block content %}
+
 <div class="card">
-    <h1>Welcome, {{ user.get_full_name|default:user.username }}</h1>
-    <p class="muted">This is the home page. Search, registration, and visits are coming in the next steps.</p>
+    <h1>Find a patient</h1>
+    <form method="get" action="/" class="search-form">
+        <input type="search" name="q" id="q" value="{{ q }}"
+               placeholder="Patient code, name, phone, or CNI…"
+               autofocus autocomplete="off">
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if q %}<a href="/" class="btn btn-secondary">Clear</a>{% endif %}
+    </form>
+    <p class="muted small">
+        Examples: <code>CM-2026</code>, <code>Jean</code>, <code>677</code>,
+        <code>+237677</code>, or <code>CM-2026-49018</code>.
+    </p>
 </div>
+
+{% if is_search %}
+    <div class="card">
+        <h2>Results for “{{ q }}” <span class="muted">({{ patients|length }})</span></h2>
+        {% if patients %}
+            {% include "partials/patient_table.html" %}
+        {% else %}
+            <div class="empty-state">
+                <p>No patient matched “<strong>{{ q }}</strong>”.</p>
+                <p><a href="/patients/new/" class="btn btn-primary">Register this patient</a></p>
+            </div>
+        {% endif %}
+    </div>
+{% else %}
+    <div class="card">
+        <h2>Recent patients <span class="muted">(last 20)</span></h2>
+        {% if patients %}
+            {% include "partials/patient_table.html" %}
+        {% else %}
+            <div class="empty-state">
+                <p>No patients yet.</p>
+                <p><a href="/patients/new/" class="btn btn-primary">Register the first patient</a></p>
+            </div>
+        {% endif %}
+    </div>
+{% endif %}
 
 <div class="card">
     <h2>Quick actions</h2>
-    <p>Next we'll build:</p>
-    <ul>
-        <li><strong>Patient search</strong> — find a patient by code, name, phone, or CNI</li>
-        <li><strong>Patient detail</strong> — view a patient's visits and prescriptions</li>
-        <li><strong>Register patient</strong> — create a new patient record</li>
-        <li><strong>Add visit</strong> — record today's encounter</li>
-    </ul>
+    <p>
+        <a href="/patients/new/" class="btn btn-primary">+ Register new patient</a>
+        <a href="/visits/new/" class="btn btn-secondary">+ Add visit</a>
+    </p>
 </div>
+
 {% endblock %}
