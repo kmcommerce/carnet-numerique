@@ -19,21 +19,61 @@
 
 {% if is_search %}
     <div class="card">
-        <h2>Results for “{{ q }}” <span class="muted">({{ patients|length }})</span></h2>
+        <h2>Results for "{{ q }}" <span class="muted">({{ patients|length }})</span></h2>
         {% if patients %}
             {% include "partials/patient_table.html" %}
         {% else %}
             <div class="empty-state">
-                <p>No patient matched “<strong>{{ q }}</strong>”.</p>
+                <p>No patient matched "<strong>{{ q }}</strong>".</p>
                 <p><a href="/patients/new/" class="btn btn-primary">Register this patient</a></p>
             </div>
         {% endif %}
     </div>
 {% else %}
+
+    {% if missing_consent %}
+        <div class="card consent-warning-card">
+            <h2>⚠ Consent missing <span class="muted">({{ missing_consent|length }})</span></h2>
+            <p class="muted small">These patients were registered without recorded consent. Follow up to complete the record.</p>
+            <table class="data-table">
+                <thead><tr><th>Code</th><th>Name</th><th>Registered</th><th></th></tr></thead>
+                <tbody>
+                    {% for p in missing_consent %}
+                        <tr>
+                            <td><code>{{ p.patient_code }}</code></td>
+                            <td>{{ p.last_name }} {{ p.first_name }}</td>
+                            <td>{{ p.created_at|date:"Y-m-d" }}</td>
+                            <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Fix</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    {% if today_visits %}
+        <div class="card">
+            <h2>Today's visits <span class="muted">({{ today_visits|length }})</span> <span class="muted small">— {{ today|date:"D, M j" }}</span></h2>
+            <table class="data-table">
+                <thead><tr><th>Time</th><th>Patient</th><th>Facility</th><th>Diagnosis</th></tr></thead>
+                <tbody>
+                    {% for v in today_visits %}
+                        <tr>
+                            <td>{{ v.visit_date|date:"H:i" }}</td>
+                            <td><a href="/patients/{{ v.patient.id }}/">{{ v.patient.last_name }} {{ v.patient.first_name }}</a></td>
+                            <td>{{ v.facility.code }}</td>
+                            <td>{{ v.diagnosis|default:"—"|truncatechars:60 }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
     <div class="card">
         <h2>Recent patients <span class="muted">(last 20)</span></h2>
-        {% if patients %}
-            {% include "partials/patient_table.html" %}
+        {% if recent_patients %}
+            {% include "partials/patient_table.html" with patients=recent_patients %}
         {% else %}
             <div class="empty-state">
                 <p>No patients yet.</p>
@@ -41,14 +81,13 @@
             </div>
         {% endif %}
     </div>
-{% endif %}
 
-<div class="card">
-    <h2>Quick actions</h2>
-    <p>
-        <a href="/patients/new/" class="btn btn-primary">+ Register new patient</a>
-        <a href="/visits/new/" class="btn btn-secondary">+ Add visit</a>
-    </p>
-</div>
+    <div class="card">
+        <h2>Quick actions</h2>
+        <p>
+            <a href="/patients/new/" class="btn btn-primary">+ Register new patient</a>
+        </p>
+    </div>
+{% endif %}
 
 {% endblock %}

@@ -257,3 +257,11 @@ form h2:first-of-type { margin-top: 0; }
 .formset-row { padding: 10px 0; border-bottom: 1px dashed var(--border); }
 .formset-row:last-child { border-bottom: none; }
 #add-row { margin-top: 12px; }
+
+/* ---- Consent warning card on dashboard ---- */
+.consent-warning-card {
+    border-left: 4px solid var(--warning);
+}
+.consent-warning-card h2 {
+    color: var(--warning);
+}
