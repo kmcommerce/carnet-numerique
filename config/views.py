@@ -6,6 +6,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
+from audit.models import AuditLog
+from audit.utils import audit
 from patients.forms import PatientForm
 from patients.models import Patient
 from prescriptions.models import Prescription
@@ -15,7 +17,7 @@ from visits.models import Visit
 
 @login_required
 def home(request):
-    """Home + patient search. Shows today's visits, recent patients, and consent warnings."""
+    """Home + patient search + dashboard."""
     q = (request.GET.get("q") or "").strip()
 
     if q:
@@ -33,6 +35,11 @@ def home(request):
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
         patients = Patient.objects.filter(query).order_by("last_name", "first_name")[:50]
+
+        # Log search only if results were found
+        if patients:
+            audit(request, AuditLog.Action.SEARCH, description=f"q={q!r} matched {patients.__len__()}")
+
         return render(request, "home.html", {
             "q": q,
             "patients": patients,
@@ -64,6 +71,7 @@ def home(request):
 @login_required
 def patient_detail(request, patient_id):
     patient = get_object_or_404(Patient, pk=patient_id)
+
     visits = patient.visits.select_related("facility", "staff").prefetch_related(
         "prescriptions", "lab_results"
     ).order_by("-visit_date")[:30]
@@ -75,6 +83,9 @@ def patient_detail(request, patient_id):
     )
     vaccinations = patient.vaccinations.order_by("-date_given")[:20]
     qr_data_uri = _patient_qr_data_uri(patient)
+
+    audit(request, AuditLog.Action.VIEW, patient=patient, description=f"view patient {patient.patient_code}")
+
     return render(request, "patients/detail.html", {
         "patient": patient, "visits": visits, "prescriptions": prescriptions,
         "vaccinations": vaccinations, "qr_data_uri": qr_data_uri,
@@ -87,6 +98,7 @@ def patient_new(request):
         form = PatientForm(request.POST)
         if form.is_valid():
             patient = form.save()
+            audit(request, AuditLog.Action.CREATE, patient=patient, description=f"register {patient.patient_code}")
             messages.success(
                 request,
                 f"Patient {patient.last_name} {patient.first_name} registered — code {patient.patient_code}.",
@@ -117,6 +129,8 @@ def visit_new(request):
                 visit.save()
                 formset.instance = visit
                 formset.save()
+            audit(request, AuditLog.Action.CREATE, patient=patient,
+                  description=f"create visit #{visit.id}")
             messages.success(
                 request,
                 f"Visit recorded for {patient.last_name} {patient.first_name}.",
@@ -131,6 +145,29 @@ def visit_new(request):
         "form": form,
         "formset": formset,
     })
+
+
+@login_required
+def patient_record_consent(request, patient_id):
+    """Mark a patient's consent as recorded (POST only)."""
+    from datetime import date as _date
+    if request.method != "POST":
+        messages.error(request, "Consent must be recorded via the form.")
+        return redirect("patient_detail", patient_id=patient_id)
+
+    patient = get_object_or_404(Patient, pk=patient_id)
+    if not patient.consent_given:
+        patient.consent_given = True
+        patient.consent_date = _date.today()
+        patient.save(update_fields=["consent_given", "consent_date", "updated_at"])
+        audit(request, AuditLog.Action.UPDATE, patient=patient, description="consent recorded")
+        messages.success(
+            request,
+            f"Consent recorded for {patient.last_name} {patient.first_name} on {patient.consent_date}.",
+        )
+    else:
+        messages.info(request, "Consent was already recorded.")
+    return redirect("patient_detail", patient_id=patient.id)
 
 
 @login_required
@@ -154,47 +191,3 @@ def _patient_qr_data_uri(patient):
     buf = BytesIO()
     img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-
-
-@login_required
-def patient_record_consent(request, patient_id):
-    """Mark a patient's consent as recorded (POST only)."""
-    from datetime import date
-    if request.method != "POST":
-        messages.error(request, "Consent must be recorded via the form.")
-        return redirect("patient_detail", patient_id=patient_id)
-
-    patient = get_object_or_404(Patient, pk=patient_id)
-    if not patient.consent_given:
-        patient.consent_given = True
-        patient.consent_date = date.today()
-        patient.save(update_fields=["consent_given", "consent_date", "updated_at"])
-        messages.success(
-            request,
-            f"Consent recorded for {patient.last_name} {patient.first_name} on {patient.consent_date}.",
-        )
-    else:
-        messages.info(request, "Consent was already recorded.")
-    return redirect("patient_detail", patient_id=patient.id)
-
-
-@login_required
-def patient_record_consent(request, patient_id):
-    """Mark a patient's consent as recorded (POST only)."""
-    from datetime import date
-    if request.method != "POST":
-        messages.error(request, "Consent must be recorded via the form.")
-        return redirect("patient_detail", patient_id=patient_id)
-
-    patient = get_object_or_404(Patient, pk=patient_id)
-    if not patient.consent_given:
-        patient.consent_given = True
-        patient.consent_date = date.today()
-        patient.save(update_fields=["consent_given", "consent_date", "updated_at"])
-        messages.success(
-            request,
-            f"Consent recorded for {patient.last_name} {patient.first_name} on {patient.consent_date}.",
-        )
-    else:
-        messages.info(request, "Consent was already recorded.")
-    return redirect("patient_detail", patient_id=patient.id)
