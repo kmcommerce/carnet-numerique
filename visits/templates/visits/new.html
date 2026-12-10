@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Add visit — {{ patient.last_name }} {{ patient.first_name }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <div>
+        <h1>Record a visit</h1>
+        <p class="muted">
+            For <strong>{{ patient.last_name }} {{ patient.first_name }}</strong>
+            <code>{{ patient.patient_code }}</code>
+        </p>
+    </div>
+    <div class="page-actions">
+        <a href="/patients/{{ patient.id }}/" class="btn btn-secondary">← Cancel</a>
+    </div>
+</div>
+
+<form method="post" class="card">
+    {% csrf_token %}
+
+    {% if form.non_field_errors or formset.non_form_errors %}
+        <div class="alert alert-error">
+            {{ form.non_field_errors }}
+            {{ formset.non_form_errors }}
+        </div>
+    {% endif %}
+
+    <h2>Visit details</h2>
+    <div class="form-grid-2">
+        <div class="field">
+            <label for="{{ form.facility.id_for_label }}">Facility</label>
+            {{ form.facility }}
+            {% if form.facility.errors %}<div class="error">{{ form.facility.errors }}</div>{% endif %}
+        </div>
+        <div class="field">
+            <label for="{{ form.visit_date.id_for_label }}">Date and time</label>
+            {{ form.visit_date }}
+            {% if form.visit_date.errors %}<div class="error">{{ form.visit_date.errors }}</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="field">
+        <label for="{{ form.notes.id_for_label }}">Notes</label>
+        {{ form.notes }}
+        <div class="help">Symptoms, observations, context.</div>
+        {% if form.notes.errors %}<div class="error">{{ form.notes.errors }}</div>{% endif %}
+    </div>
+
+    <div class="field">
+        <label for="{{ form.diagnosis.id_for_label }}">Diagnosis</label>
+        {{ form.diagnosis }}
+        {% if form.diagnosis.errors %}<div class="error">{{ form.diagnosis.errors }}</div>{% endif %}
+    </div>
+
+    <h2>Prescriptions</h2>
+    <p class="muted small">Fill as many rows as needed. Empty rows are ignored. Leave all blank for a consultation with no prescription.</p>
+
+    {{ formset.management_form }}
+
+    <div id="formset-rows">
+        {% for pform in formset %}
+            <div class="formset-row">
+                {{ pform.id }}
+                <div class="form-grid-4">
+                    <div class="field">
+                        <label>Drug</label>
+                        {{ pform.drug_name }}
+                        {% if pform.drug_name.errors %}<div class="error">{{ pform.drug_name.errors }}</div>{% endif %}
+                    </div>
+                    <div class="field">
+                        <label>Dosage</label>
+                        {{ pform.dosage }}
+                    </div>
+                    <div class="field">
+                        <label>Days</label>
+                        {{ pform.duration_days }}
+                    </div>
+                    <div class="field">
+                        <label>Notes</label>
+                        {{ pform.notes }}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <button type="button" class="btn btn-secondary" id="add-row">+ Add another drug</button>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save visit</button>
+        <a href="/patients/{{ patient.id }}/" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+<template id="empty-form-template">
+    <div class="formset-row">
+        <div class="form-grid-4">
+            <div class="field"><label>Drug</label><input type="text" name="prescriptions-__prefix__-drug_name" id="id_prescriptions-__prefix__-drug_name" placeholder="e.g. 'Paracetamol'"></div>
+            <div class="field"><label>Dosage</label><input type="text" name="prescriptions-__prefix__-dosage" id="id_prescriptions-__prefix__-dosage" placeholder="e.g. '500mg 3x/day'"></div>
+            <div class="field"><label>Days</label><input type="number" name="prescriptions-__prefix__-duration_days" id="id_prescriptions-__prefix__-duration_days" min="1" placeholder="days"></div>
+            <div class="field"><label>Notes</label><input type="text" name="prescriptions-__prefix__-notes" id="id_prescriptions-__prefix__-notes" placeholder="optional"></div>
+            <input type="hidden" name="prescriptions-__prefix__-id" id="id_prescriptions-__prefix__-id">
+        </div>
+    </div>
+</template>
+
+<script>
+(function () {
+    var totalForms = document.getElementById('id_prescriptions-TOTAL_FORMS');
+    var addBtn = document.getElementById('add-row');
+    var template = document.getElementById('empty-form-template');
+    addBtn.addEventListener('click', function () {
+        var currentIndex = parseInt(totalForms.value, 10);
+        var html = template.innerHTML.replace(/__prefix__/g, currentIndex);
+        var wrapper = document.createElement('div');
+        wrapper.innerHTML = html.trim();
+        document.getElementById('formset-rows').appendChild(wrapper.firstChild);
+        totalForms.value = currentIndex + 1;
+    });
+})();
+</script>
+
+{% endblock %}

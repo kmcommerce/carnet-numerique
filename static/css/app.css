@@ -244,3 +244,16 @@ code { word-break: break-all; }
 form h2 { font-size: 16px; margin-top: 24px; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: var(--primary-dark); }
 form h2:first-of-type { margin-top: 0; }
 .field textarea { width: 100%; padding: 9px 12px; font-size: 15px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-family: inherit; resize: vertical; }
+
+/* ---- Formset (prescription rows) ---- */
+.form-grid-4 {
+    display: grid;
+    grid-template-columns: 2fr 1.5fr 0.7fr 1.5fr;
+    gap: 12px;
+    align-items: end;
+}
+@media (max-width: 800px) { .form-grid-4 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 500px) { .form-grid-4 { grid-template-columns: 1fr; } }
+.formset-row { padding: 10px 0; border-bottom: 1px dashed var(--border); }
+.formset-row:last-child { border-bottom: none; }
+#add-row { margin-top: 12px; }

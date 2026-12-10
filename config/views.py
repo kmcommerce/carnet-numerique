@@ -1,11 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from patients.forms import PatientForm
 from patients.models import Patient
 from prescriptions.models import Prescription
+from visits.forms import PrescriptionFormSet, VisitForm
 
 
 @login_required
@@ -55,7 +57,6 @@ def patient_detail(request, patient_id):
 
 @login_required
 def patient_new(request):
-    """Register a new patient. On success, redirect to their detail page."""
     if request.method == "POST":
         form = PatientForm(request.POST)
         if form.is_valid():
@@ -70,6 +71,42 @@ def patient_new(request):
     return render(request, "patients/new.html", {"form": form})
 
 
+@login_required
+def visit_new(request):
+    patient_id = request.GET.get("patient_id") or request.POST.get("patient_id")
+    if not patient_id:
+        messages.error(request, "No patient specified. Search a patient first.")
+        return redirect("home")
+    patient = get_object_or_404(Patient, pk=patient_id)
+
+    if request.method == "POST":
+        form = VisitForm(request.POST)
+        formset = PrescriptionFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                visit = form.save(commit=False)
+                visit.patient = patient
+                visit.staff = request.user
+                visit.is_test_data = patient.is_test_data
+                visit.save()
+                formset.instance = visit
+                formset.save()
+            messages.success(
+                request,
+                f"Visit recorded for {patient.last_name} {patient.first_name}.",
+            )
+            return redirect("patient_detail", patient_id=patient.id)
+    else:
+        form = VisitForm()
+        formset = PrescriptionFormSet()
+
+    return render(request, "visits/new.html", {
+        "patient": patient,
+        "form": form,
+        "formset": formset,
+    })
+
+
 def _patient_qr_data_uri(patient):
     import base64
     from io import BytesIO
@@ -81,8 +118,3 @@ def _patient_qr_data_uri(patient):
     buf = BytesIO()
     img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-
-
-@login_required
-def visit_new_stub(request):
-    return render(request, "stubs/coming_soon.html", {"feature": "Add visit"})
