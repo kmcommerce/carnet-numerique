@@ -1,3 +1,77 @@
+import secrets
+import uuid
+from datetime import date
+
 from django.db import models
 
-# Create your models here.
+from facilities.models import Region
+
+
+def _generate_patient_code():
+    """Return e.g. 'CM-2026-00417'."""
+    year = date.today().year
+    n = secrets.randbelow(90000) + 10000  # 5 digits, 10000-99999
+    return f"CM-{year}-{n}"
+
+
+class Patient(models.Model):
+    """A patient registered in the system."""
+
+    class Sex(models.TextChoices):
+        MALE = "M", "Male"
+        FEMALE = "F", "Female"
+        OTHER = "O", "Other / Not specified"
+
+    # Identity
+    patient_code = models.CharField(max_length=20, unique=True, db_index=True, blank=True)
+    qr_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    national_id = models.CharField(
+        max_length=30, blank=True, db_index=True,
+        help_text="CNI number, if available. Not enforced unique.",
+    )
+
+    # Name
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+
+    # Demographics
+    date_of_birth = models.DateField(null=True, blank=True)
+    sex = models.CharField(max_length=1, choices=Sex.choices, blank=True)
+    phone = models.CharField(max_length=40, blank=True, db_index=True)
+
+    # Cameroon-style address (reuses Region from facilities)
+    quartier = models.CharField(max_length=120, blank=True, help_text="Neighborhood or village")
+    city = models.CharField(max_length=120, blank=True)
+    region = models.CharField(max_length=2, choices=Region.choices, blank=True)
+    landmark = models.CharField(max_length=200, blank=True, help_text="e.g. 'près de l'école publique'")
+    address_notes = models.TextField(blank=True)
+
+    # Consent
+    consent_given = models.BooleanField(default=False)
+    consent_date = models.DateField(null=True, blank=True)
+
+    # Bookkeeping
+    is_test_data = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["last_name", "first_name"]
+        indexes = [
+            models.Index(fields=["national_id"]),
+            models.Index(fields=["phone"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.patient_code:
+            for _ in range(10):
+                candidate = _generate_patient_code()
+                if not Patient.objects.filter(patient_code=candidate).exists():
+                    self.patient_code = candidate
+                    break
+            else:
+                raise RuntimeError("Could not generate a unique patient_code after 10 attempts")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.patient_code} — {self.last_name} {self.first_name}"

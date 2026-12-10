@@ -1,3 +1,24 @@
 from django.db import models
 
-# Create your models here.
+
+class LabResult(models.Model):
+    """A lab test result attached to a visit."""
+
+    visit = models.ForeignKey(
+        "visits.Visit",
+        on_delete=models.CASCADE,
+        related_name="lab_results",
+    )
+    test_name = models.CharField(max_length=200)
+    result_value = models.CharField(max_length=200, blank=True)
+    unit = models.CharField(max_length=40, blank=True)
+    result_date = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    is_test_data = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.test_name}: {self.result_value} {self.unit}".strip()
