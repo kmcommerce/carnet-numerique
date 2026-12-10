@@ -3,3 +3,4 @@ psycopg[binary]==3.2.3
 djangorestframework==3.15.2
 python-dotenv==1.0.1
 qrcode[pil]==8.0
+djangorestframework-simplejwt==5.3.1
