@@ -1,3 +1,11 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import LabResult
+
+
+@admin.register(LabResult)
+class LabResultAdmin(admin.ModelAdmin):
+    list_display = ("test_name", "visit", "result_value", "unit", "result_date", "is_test_data")
+    list_filter = ("is_test_data",)
+    search_fields = ("test_name", "visit__patient__patient_code")
+    autocomplete_fields = ("visit",)
