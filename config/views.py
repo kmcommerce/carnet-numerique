@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -8,11 +10,14 @@ from patients.forms import PatientForm
 from patients.models import Patient
 from prescriptions.models import Prescription
 from visits.forms import PrescriptionFormSet, VisitForm
+from visits.models import Visit
 
 
 @login_required
 def home(request):
+    """Home + patient search. Shows today's visits, recent patients, and consent warnings."""
     q = (request.GET.get("q") or "").strip()
+
     if q:
         phone_digits = "".join(ch for ch in q if ch.isdigit())
         if phone_digits.startswith("237") and len(phone_digits) > 3:
@@ -28,11 +33,32 @@ def home(request):
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
         patients = Patient.objects.filter(query).order_by("last_name", "first_name")[:50]
-        is_search = True
-    else:
-        patients = Patient.objects.order_by("-created_at")[:20]
-        is_search = False
-    return render(request, "home.html", {"q": q, "patients": patients, "is_search": is_search})
+        return render(request, "home.html", {
+            "q": q,
+            "patients": patients,
+            "is_search": True,
+        })
+
+    today = date.today()
+    today_visits = (
+        Visit.objects.filter(visit_date__date=today)
+        .select_related("patient", "facility", "staff")
+        .order_by("-visit_date")[:20]
+    )
+    recent_patients = Patient.objects.order_by("-created_at")[:20]
+    missing_consent = (
+        Patient.objects.filter(consent_given=False)
+        .order_by("-created_at")[:10]
+    )
+
+    return render(request, "home.html", {
+        "q": "",
+        "is_search": False,
+        "today": today,
+        "today_visits": today_visits,
+        "recent_patients": recent_patients,
+        "missing_consent": missing_consent,
+    })
 
 
 @login_required
@@ -107,6 +133,16 @@ def visit_new(request):
     })
 
 
+@login_required
+def patient_card(request, patient_id):
+    patient = get_object_or_404(Patient, pk=patient_id)
+    qr_data_uri = _patient_qr_data_uri(patient)
+    return render(request, "patients/card.html", {
+        "patient": patient,
+        "qr_data_uri": qr_data_uri,
+    })
+
+
 def _patient_qr_data_uri(patient):
     import base64
     from io import BytesIO
@@ -121,11 +157,44 @@ def _patient_qr_data_uri(patient):
 
 
 @login_required
-def patient_card(request, patient_id):
-    """Print-friendly patient card."""
+def patient_record_consent(request, patient_id):
+    """Mark a patient's consent as recorded (POST only)."""
+    from datetime import date
+    if request.method != "POST":
+        messages.error(request, "Consent must be recorded via the form.")
+        return redirect("patient_detail", patient_id=patient_id)
+
     patient = get_object_or_404(Patient, pk=patient_id)
-    qr_data_uri = _patient_qr_data_uri(patient)
-    return render(request, "patients/card.html", {
-        "patient": patient,
-        "qr_data_uri": qr_data_uri,
-    })
+    if not patient.consent_given:
+        patient.consent_given = True
+        patient.consent_date = date.today()
+        patient.save(update_fields=["consent_given", "consent_date", "updated_at"])
+        messages.success(
+            request,
+            f"Consent recorded for {patient.last_name} {patient.first_name} on {patient.consent_date}.",
+        )
+    else:
+        messages.info(request, "Consent was already recorded.")
+    return redirect("patient_detail", patient_id=patient.id)
+
+
+@login_required
+def patient_record_consent(request, patient_id):
+    """Mark a patient's consent as recorded (POST only)."""
+    from datetime import date
+    if request.method != "POST":
+        messages.error(request, "Consent must be recorded via the form.")
+        return redirect("patient_detail", patient_id=patient_id)
+
+    patient = get_object_or_404(Patient, pk=patient_id)
+    if not patient.consent_given:
+        patient.consent_given = True
+        patient.consent_date = date.today()
+        patient.save(update_fields=["consent_given", "consent_date", "updated_at"])
+        messages.success(
+            request,
+            f"Consent recorded for {patient.last_name} {patient.first_name} on {patient.consent_date}.",
+        )
+    else:
+        messages.info(request, "Consent was already recorded.")
+    return redirect("patient_detail", patient_id=patient.id)

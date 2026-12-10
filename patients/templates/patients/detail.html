@@ -44,7 +44,17 @@
             {% if patient.consent_given %}
                 <div class="alert alert-info">Consent recorded{% if patient.consent_date %} on {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
             {% else %}
-                <div class="alert alert-warning"><strong>Consent not recorded.</strong> This patient's record should not be used for care until consent is documented.</div>
+                <div class="alert alert-warning">
+                    <strong>Consent not recorded.</strong>
+                    This patient's record should not be used for care until consent is documented.
+                </div>
+                <form method="post" action="/patients/{{ patient.id }}/consent/" style="margin-top:8px;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary"
+                            onclick="return confirm('Confirm the patient has been informed and has given consent for digital record storage?');">
+                        ✓ Record consent
+                    </button>
+                </form>
             {% endif %}
         </div>
         <div class="card qr-card">

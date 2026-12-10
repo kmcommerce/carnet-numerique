@@ -7,7 +7,8 @@ from django.urls import include, path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from config.views import (
-    home, patient_card, patient_detail, patient_new, visit_new,
+    home, patient_card, patient_detail, patient_new,
+    patient_record_consent, visit_new,
 )
 
 urlpatterns = [
@@ -16,6 +17,7 @@ urlpatterns = [
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("patients/new/", patient_new, name="patient_new"),
+    path("patients/<int:patient_id>/consent/", patient_record_consent, name="patient_record_consent"),
     path("patients/<int:patient_id>/card/", patient_card, name="patient_card"),
     path("patients/<int:patient_id>/", patient_detail, name="patient_detail"),
     path("visits/new/", visit_new, name="visit_new"),
