@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Log in — Carnet Numérique{% endblock %}
+{% block content %}
+<div class="auth-card">
+    <h1>Log in</h1>
+    <p class="muted">Staff sign in. Patients, ask a nurse for help.</p>
+
+    {% if form.errors %}
+        <div class="alert alert-error">
+            Username or password is incorrect. Please try again.
+        </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="field">
+            <label for="id_username">Username</label>
+            <input type="text" name="username" id="id_username" autofocus required>
+        </div>
+        <div class="field">
+            <label for="id_password">Password</label>
+            <input type="password" name="password" id="id_password" required>
+        </div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+    </form>
+</div>
+{% endblock %}

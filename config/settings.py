@@ -157,3 +157,15 @@ SIMPLE_JWT = {
 # API version prefix
 # ---------------------------------------------------------------------------
 API_V1_PREFIX = "api/v1"
+
+
+# ---------------------------------------------------------------------------
+# Templates, static files, auth redirects (Phase 3)
+# ---------------------------------------------------------------------------
+TEMPLATES[0]["DIRS"] = [BASE_DIR / "templates"]
+
+STATICFILES_DIRS = [BASE_DIR / "static"]
+
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/login/"

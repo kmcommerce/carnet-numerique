@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Home — Carnet Numérique{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Welcome, {{ user.get_full_name|default:user.username }}</h1>
+    <p class="muted">This is the home page. Search, registration, and visits are coming in the next steps.</p>
+</div>
+
+<div class="card">
+    <h2>Quick actions</h2>
+    <p>Next we'll build:</p>
+    <ul>
+        <li><strong>Patient search</strong> — find a patient by code, name, phone, or CNI</li>
+        <li><strong>Patient detail</strong> — view a patient's visits and prescriptions</li>
+        <li><strong>Register patient</strong> — create a new patient record</li>
+        <li><strong>Add visit</strong> — record today's encounter</li>
+    </ul>
+</div>
+{% endblock %}
