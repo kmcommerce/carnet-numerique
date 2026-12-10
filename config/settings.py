@@ -32,6 +32,16 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+
+    ## Carnet Numérique apps
+    "accounts",
+    "facilities",
+    "patients",
+    "visits",
+    "prescriptions",
+    "labs",
+    "vaccinations",
+    "audit",
 ]
 
 MIDDLEWARE = [
