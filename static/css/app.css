@@ -219,3 +219,15 @@ a:hover { text-decoration: underline; }
     color: var(--muted);
 }
 .empty-state p:first-child { font-size: 16px; margin-bottom: 16px; }
+
+.page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.page-head h1 { margin: 0 0 4px; font-size: 24px; }
+.page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+.kv { margin: 0; display: grid; grid-template-columns: 130px 1fr; row-gap: 8px; column-gap: 12px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+.qr-card { text-align: center; }
+.qr-card img { image-rendering: pixelated; background: #fff; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+code { word-break: break-all; }
