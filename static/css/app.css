@@ -271,3 +271,40 @@ form h2:first-of-type { margin-top: 0; }
     color: var(--danger);
     border: 1px solid #f3c6c3;
 }
+
+/* ---- Badges (consent, test-data) — final set ---- */
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.badge-ok {
+    background: #e6f4ea;
+    color: #1b6b3e;
+    border: 1px solid #b8dfc5;
+}
+.badge-warning {
+    background: #fdf3d8;
+    color: #8a5a00;
+    border: 1px solid #f0d896;
+}
+.badge-declined {
+    background: #fde7e6;
+    color: #b3261e;
+    border: 1px solid #f3c6c3;
+}
+.badge-test {
+    background: #e8e8ff;
+    color: #4b3baa;
+    border: 1px solid #c9c2f5;
+}
+
+/* Override: pending = red (user preference) */
+.badge-warning {
+    background: #fde7e6;
+    color: #b3261e;
+    border: 1px solid #f3c6c3;
+}
