@@ -169,3 +169,29 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"
+
+
+# ---------------------------------------------------------------------------
+# Security headers (Phase 5.4)
+# ---------------------------------------------------------------------------
+# Note: HTTPS-only settings are gated on DEBUG=False. Local dev with DEBUG=True
+# continues to work over http://localhost without redirect loops.
+
+if not DEBUG:
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+
+# Trust the reverse proxy's X-Forwarded-Proto header (set by Caddy in prod).
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# CSRF trusted origins (used when POST comes from these domains).
+# Set in .env as a comma-separated list, e.g.:
+#   CSRF_TRUSTED_ORIGINS=https://carnet.cm,https://staging.carnet.cm
+_csrf_origins = os.getenv("CSRF_TRUSTED_ORIGINS", "")
+if _csrf_origins:
+    CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(",") if o.strip()]
