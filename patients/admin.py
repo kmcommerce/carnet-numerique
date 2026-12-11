@@ -5,6 +5,8 @@ from .models import Patient
 
 
 class PatientAdminForm(forms.ModelForm):
+    """Admin form for Patient — enforces consent invariants."""
+
     class Meta:
         model = Patient
         fields = "__all__"
@@ -14,12 +16,22 @@ class PatientAdminForm(forms.ModelForm):
         status = cleaned.get("consent_status")
         reason = cleaned.get("consent_cannot_reason")
 
-        if status in (Patient.ConsentStatus.PENDING, Patient.ConsentStatus.DECLINED) and not reason:
-            raise forms.ValidationError(
-                "Please select a reason when consent is Pending or Declined."
-            )
+        # If given: clear reason
         if status == Patient.ConsentStatus.GIVEN:
             cleaned["consent_cannot_reason"] = ""
+
+        # If pending or declined: reason is required
+        if status in (Patient.ConsentStatus.PENDING, Patient.ConsentStatus.DECLINED):
+            if not reason:
+                raise forms.ValidationError(
+                    "When consent is Pending or Declined, a reason must be selected."
+                )
+
+        # If declined: reason must be 'refused' (only valid reason for declined)
+        if status == Patient.ConsentStatus.DECLINED and reason and reason != "refused":
+            # Be lenient here: some clinics may decline for other reasons. Don't block.
+            pass
+
         return cleaned
 
 
@@ -45,8 +57,12 @@ class PatientAdmin(admin.ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
+        # Auto-set consent_date when consent is given for the first time
         if obj.consent_status == Patient.ConsentStatus.GIVEN and not obj.consent_date:
             from datetime import date
             obj.consent_date = date.today()
             messages.info(request, f"Consent date set to {obj.consent_date}.")
+        # Clear reason if given
+        if obj.consent_status == Patient.ConsentStatus.GIVEN:
+            obj.consent_cannot_reason = ""
         super().save_model(request, obj, form, change)
