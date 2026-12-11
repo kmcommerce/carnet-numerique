@@ -308,3 +308,44 @@ form h2:first-of-type { margin-top: 0; }
     color: #b3261e;
     border: 1px solid #f3c6c3;
 }
+
+/* ---- Mobile: simplify patient table ---- */
+@media (max-width: 600px) {
+    /* Hide secondary columns on phone — patient code, name, consent, open only */
+    .data-table th:nth-child(3),  /* Phone */
+    .data-table td:nth-child(3),
+    .data-table th:nth-child(4),  /* DOB */
+    .data-table td:nth-child(4),
+    .data-table th:nth-child(5),  /* Region */
+    .data-table td:nth-child(5) {
+        display: none;
+    }
+    .data-table {
+        font-size: 13px;
+    }
+    .data-table th,
+    .data-table td {
+        padding: 8px 6px;
+    }
+    .data-table code {
+        font-size: 11px;
+        padding: 1px 4px;
+    }
+    .data-table .badge {
+        font-size: 11px;
+        padding: 1px 6px;
+    }
+}
+
+/* ---- Mobile: simplify patient table ---- */
+@media (max-width: 600px) {
+    .data-table th:nth-child(3), .data-table td:nth-child(3),
+    .data-table th:nth-child(4), .data-table td:nth-child(4),
+    .data-table th:nth-child(5), .data-table td:nth-child(5) {
+        display: none;
+    }
+    .data-table { font-size: 13px; }
+    .data-table th, .data-table td { padding: 8px 6px; }
+    .data-table code { font-size: 11px; padding: 1px 4px; }
+    .data-table .badge { font-size: 11px; padding: 1px 6px; }
+}
