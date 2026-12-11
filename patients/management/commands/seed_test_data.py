@@ -6,6 +6,9 @@ SAFETY:
   - All records get is_test_data=True. Cleanup: --clean flag.
   - Idempotent: re-running does not duplicate facilities (matched by code)
     or patients (matched by national_id, or by (first_name, last_name) if no CNI).
+  - Cleanup deletes all test facilities, test patients, test visits, test
+    prescriptions, and any visits on test facilities (regardless of the
+    patient's real/test status) — because the facility is going away.
 
 Usage:
   python manage.py seed_test_data
@@ -46,9 +49,7 @@ FACILITIES = [
     },
 ]
 
-# 5 patients per facility. Mix of consent, CNI presence, phone format.
 PATIENTS = [
-    # --- Yaoundé (HOP-YDE) ---
     {"first": "Marie", "last": "Ngono", "sex": "F", "dob": "1988-03-12",
      "phone": "677 12 34 56", "cni": "CM-NG-001",
      "quartier": "Bastos", "city": "Yaoundé", "region": Region.CENTRE,
@@ -69,7 +70,6 @@ PATIENTS = [
      "phone": "690112233", "cni": "",
      "quartier": "Nsam", "city": "Yaoundé", "region": Region.CENTRE,
      "consent": False, "facility_code": "HOP-YDE"},
-    # --- Douala (CS-DLA) ---
     {"first": "Ibrahim", "last": "Njoya", "sex": "M", "dob": "1980-09-14",
      "phone": "699445566", "cni": "CM-NJ-002",
      "quartier": "Bonamoussadi", "city": "Douala", "region": Region.LITTORAL,
@@ -127,14 +127,11 @@ PRESCRIPTIONS_BY_DIAGNOSIS = {
 
 
 class Command(BaseCommand):
-    help = "Seed test data (facilities, patients, visits) or clean it up with --clean."
+    help = "Seed test data or clean it up with --clean."
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--clean",
-            action="store_true",
-            help="Delete ALL records with is_test_data=True instead of seeding.",
-        )
+        parser.add_argument("--clean", action="store_true",
+                            help="Delete ALL test data instead of seeding.")
 
     def handle(self, *args, **options):
         import os
@@ -143,30 +140,43 @@ class Command(BaseCommand):
                 "SEED_MODE is not enabled. Set SEED_MODE=true in your .env to allow seeding. "
                 "This guard prevents accidental seeding of production data."
             )
-
         if options["clean"]:
             self._clean()
         else:
             self._seed()
 
-    # -----------------------------------------------------------------
     def _clean(self):
         self.stdout.write("Cleaning test data…")
         with transaction.atomic():
-            n_prescriptions = Prescription.objects.filter(is_test_data=True).delete()[0]
+            # Delete in dependency order to avoid PROTECT errors.
+            # 1. All prescriptions on test visits
+            test_visit_ids = list(Visit.objects.filter(is_test_data=True).values_list("id", flat=True))
+            n_prescriptions = Prescription.objects.filter(visit_id__in=test_visit_ids).delete()[0]
+
+            # 2. All visits on test facilities (regardless of visit's is_test_data flag)
+            test_facility_ids = list(Facility.objects.filter(is_test_data=True).values_list("id", flat=True))
+            visits_on_test_facilities = Visit.objects.filter(facility_id__in=test_facility_ids)
+            n_visits_facility = visits_on_test_facilities.count()
+            # delete their prescriptions too
+            Prescription.objects.filter(visit__in=visits_on_test_facilities).delete()
+            n_visits_facility_deleted = visits_on_test_facilities.delete()[0]
+
+            # 3. Any remaining test visits
             n_visits = Visit.objects.filter(is_test_data=True).delete()[0]
+
+            # 4. Test patients
             n_patients = Patient.objects.filter(is_test_data=True).delete()[0]
+
+            # 5. Test facilities (now safe — no visits reference them)
             n_facilities = Facility.objects.filter(is_test_data=True).delete()[0]
+
         self.stdout.write(self.style.SUCCESS(
             f"Deleted: {n_facilities} facilities, {n_patients} patients, "
-            f"{n_visits} visits, {n_prescriptions} prescriptions."
+            f"{n_visits_facility_deleted + n_visits} visits, {n_prescriptions} prescriptions."
         ))
 
-    # -----------------------------------------------------------------
     def _seed(self):
         self.stdout.write("Seeding test data…")
-
-        # Idempotency: track what was newly created
         created = {"facilities": 0, "patients": 0, "visits": 0, "prescriptions": 0}
 
         with transaction.atomic():
@@ -175,12 +185,9 @@ class Command(BaseCommand):
                 obj, was_created = Facility.objects.get_or_create(
                     code=f["code"],
                     defaults={
-                        "name": f["name"],
-                        "phone": f["phone"],
-                        "quartier": f["quartier"],
-                        "city": f["city"],
-                        "region": f["region"],
-                        "landmark": f["landmark"],
+                        "name": f["name"], "phone": f["phone"],
+                        "quartier": f["quartier"], "city": f["city"],
+                        "region": f["region"], "landmark": f["landmark"],
                         "is_test_data": True,
                     },
                 )
@@ -196,16 +203,13 @@ class Command(BaseCommand):
                 obj, was_created = Patient.objects.get_or_create(
                     **lookup,
                     defaults={
-                        "first_name": p["first"],
-                        "last_name": p["last"],
-                        "sex": p["sex"],
-                        "date_of_birth": p["dob"],
-                        "phone": p["phone"],
-                        "national_id": p["cni"],
-                        "quartier": p["quartier"],
-                        "city": p["city"],
+                        "first_name": p["first"], "last_name": p["last"],
+                        "sex": p["sex"], "date_of_birth": p["dob"],
+                        "phone": p["phone"], "national_id": p["cni"],
+                        "quartier": p["quartier"], "city": p["city"],
                         "region": p["region"],
-                        "consent_given": p["consent"],
+                        "consent_status": "given" if p["consent"] else "pending",
+                        "consent_cannot_reason": "" if p["consent"] else "other",
                         "consent_date": timezone.now().date() if p["consent"] else None,
                         "is_test_data": True,
                     },
@@ -214,29 +218,32 @@ class Command(BaseCommand):
                 if was_created:
                     created["patients"] += 1
 
-            # Create visits for ~80% of patients, each with a random diagnosis
-            random.seed(42)  # deterministic for demos
+            random.seed(42)
             for patient, facility_code in patients:
                 if random.random() > 0.8:
-                    continue  # 20% of patients have no visits yet
+                    continue
                 facility = facilities_by_code[facility_code]
                 days_ago = random.randint(1, 28)
                 visit_date = timezone.now() - timedelta(days=days_ago)
                 diagnosis = random.choice(DIAGNOSES)
 
-                visit, was_created = Visit.objects.get_or_create(
+                existing = Visit.objects.filter(
                     patient=patient,
                     facility=facility,
                     visit_date__date=visit_date.date(),
-                    defaults={
-                        "visit_date": visit_date,
-                        "diagnosis": diagnosis,
-                        "notes": "Patient seen at consultation.",
-                        "is_test_data": True,
-                    },
-                )
-                if not was_created:
+                ).first()
+
+                if existing:
                     continue
+
+                visit = Visit.objects.create(
+                    patient=patient,
+                    facility=facility,
+                    visit_date=visit_date,
+                    diagnosis=diagnosis,
+                    notes="Patient seen at consultation.",
+                    is_test_data=True,
+                )
                 created["visits"] += 1
 
                 for rx in PRESCRIPTIONS_BY_DIAGNOSIS.get(diagnosis, []):
