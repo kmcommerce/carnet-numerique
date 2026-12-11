@@ -13,7 +13,10 @@
     <tbody>
         {% for p in patients %}
             <tr>
-                <td><code>{{ p.patient_code }}</code></td>
+                <td>
+                    <code>{{ p.patient_code }}</code>
+                    {% if p.is_test_data %}<span class="badge badge-test" title="Test data — will be removed by cleanup">TEST</span>{% endif %}
+                </td>
                 <td>{{ p.last_name }} {{ p.first_name }}</td>
                 <td>{% if p.phone_display %}{{ p.phone_display }}{% else %}—{% endif %}</td>
                 <td>{% if p.date_of_birth %}{{ p.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</td>

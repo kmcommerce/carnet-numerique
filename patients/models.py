@@ -126,5 +126,10 @@ class Patient(models.Model):
             return f"⚠ Pending ({self.get_consent_cannot_reason_display()})"
         return "⚠ Pending"
 
+    @property
+    def is_test_label(self):
+        """Short label for the test-data badge (empty string if not test)."""
+        return "TEST" if self.is_test_data else ""
+
     def __str__(self):
         return f"{self.patient_code} — {self.last_name} {self.first_name}"

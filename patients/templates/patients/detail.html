@@ -7,6 +7,7 @@
         <h1>{{ patient.last_name }} {{ patient.first_name }}</h1>
         <p class="muted">
             <code>{{ patient.patient_code }}</code>
+            {% if patient.is_test_data %}<span class="badge badge-test">TEST DATA</span>{% endif %}
             {% if patient.national_id %} &middot; CNI: <code>{{ patient.national_id }}</code>{% endif %}
         </p>
     </div>
