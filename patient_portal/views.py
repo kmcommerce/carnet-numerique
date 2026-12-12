@@ -207,3 +207,26 @@ def resend_otp_view(request):
     from django.contrib import messages
     messages.info(request, "A new code has been sent to your phone.")
     return redirect("patient_portal:verify_otp")
+
+
+def qr_page(request):
+    """Full-screen QR code for clinic check-in."""
+    patient, resp = _require_patient(request)
+    if resp:
+        return resp
+
+    import base64
+    from io import BytesIO
+    import qrcode
+    qr = qrcode.QRCode(version=None, box_size=12, border=2)
+    qr.add_data(str(patient.qr_token))
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    qr_data_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+    return render(request, "patient_portal/qr.html", {
+        "patient": patient,
+        "qr_data_uri": qr_data_uri,
+    })

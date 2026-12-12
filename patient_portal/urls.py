@@ -5,6 +5,7 @@ app_name = "patient_portal"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("qr/", views.qr_page, name="qr"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
     path("signup/", views.signup_view, name="signup"),
