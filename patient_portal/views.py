@@ -80,3 +80,130 @@ def dashboard(request):
     if resp:
         return resp
     return render(request, "patient_portal/dashboard.html", {"patient": patient})
+
+
+# ============================================================
+# Signup + OTP verification (Option A: nurse-first)
+# ============================================================
+
+@require_http_methods(["GET", "POST"])
+def signup_view(request):
+    """Patient signup: phone + password + patient_code."""
+    if _current_patient(request):
+        return redirect("patient_portal:dashboard")
+
+    error = None
+    phone_value = ""
+    code_value = ""
+
+    if request.method == "POST":
+        phone = (request.POST.get("phone") or "").strip()
+        password = request.POST.get("password") or ""
+        password2 = request.POST.get("password2") or ""
+        patient_code = (request.POST.get("patient_code") or "").strip().upper()
+        phone_value = phone
+        code_value = patient_code
+
+        # Normalize phone
+        digits = "".join(ch for ch in phone if ch.isdigit())
+        if digits.startswith("237") and len(digits) > 3:
+            digits = digits[3:]
+        if digits.startswith("0") and len(digits) > 1:
+            digits = digits[1:]
+
+        if not digits or not password or not patient_code:
+            error = "Please fill in all fields."
+        elif password != password2:
+            error = "Passwords do not match."
+        elif len(password) < 8:
+            error = "Password must be at least 8 characters."
+        else:
+            try:
+                patient = Patient.objects.get(patient_code=patient_code)
+            except Patient.DoesNotExist:
+                patient = None
+                error = "No patient found with that code. Check the code on your card."
+
+            if patient:
+                if patient.phone != digits:
+                    error = "Phone does not match our records for this patient. Visit the clinic to update your phone."
+                elif patient.portal_password_hash:
+                    error = "This account is already registered. Try logging in."
+                else:
+                    # Set password and generate OTP
+                    patient.set_portal_password(password)
+                    otp = patient.generate_otp()
+
+                    from common.sms import send_sms
+                    message = f"Carnet Numerique: your verification code is {otp}. Valid 10 minutes."
+                    send_sms(patient.phone, message)
+
+                    # Store patient_id in session for the OTP verify step
+                    request.session["signup_patient_id"] = patient.id
+                    return redirect("patient_portal:verify_otp")
+
+    return render(request, "patient_portal/signup.html", {
+        "error": error,
+        "phone_value": phone_value,
+        "code_value": code_value,
+    })
+
+
+@require_http_methods(["GET", "POST"])
+def verify_otp_view(request):
+    """Patient enters OTP to complete signup."""
+    patient_id = request.session.get("signup_patient_id")
+    if not patient_id:
+        return redirect("patient_portal:signup")
+
+    try:
+        patient = Patient.objects.get(id=patient_id)
+    except Patient.DoesNotExist:
+        request.session.pop("signup_patient_id", None)
+        return redirect("patient_portal:signup")
+
+    error = None
+
+    if request.method == "POST":
+        otp = (request.POST.get("otp") or "").strip()
+
+        if not otp:
+            error = "Please enter the 6-digit code."
+        elif not patient.verify_otp(otp):
+            error = "Invalid or expired code. Try again or resend."
+        else:
+            # Success: clear OTP, mark session as logged in, remove signup flag
+            patient.portal_otp_hash = ""
+            patient.portal_otp_expires_at = None
+            patient.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
+
+            request.session["patient_id"] = patient.id
+            request.session.pop("signup_patient_id", None)
+            return redirect("patient_portal:dashboard")
+
+    return render(request, "patient_portal/verify_otp.html", {
+        "patient": patient,
+        "error": error,
+    })
+
+
+@require_http_methods(["POST"])
+def resend_otp_view(request):
+    """Resend OTP for signup."""
+    patient_id = request.session.get("signup_patient_id")
+    if not patient_id:
+        return redirect("patient_portal:signup")
+
+    try:
+        patient = Patient.objects.get(id=patient_id)
+    except Patient.DoesNotExist:
+        return redirect("patient_portal:signup")
+
+    otp = patient.generate_otp()
+    from common.sms import send_sms
+    message = f"Carnet Numerique: your verification code is {otp}. Valid 10 minutes."
+    send_sms(patient.phone, message)
+
+    from django.contrib import messages
+    messages.info(request, "A new code has been sent to your phone.")
+    return redirect("patient_portal:verify_otp")

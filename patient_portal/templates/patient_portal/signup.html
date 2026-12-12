@@ -1,0 +1,47 @@
+{% extends "patient_portal/base.html" %}
+{% block title %}Sign up — Carnet Numérique{% endblock %}
+{% block content %}
+<div class="auth-card">
+    <h1>Create your account</h1>
+    <p class="subtitle">Use the patient code on your clinic card. We'll send a verification code by SMS.</p>
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="field">
+            <label for="phone">Phone number <span class="required">*</span></label>
+            <input type="tel" name="phone" id="phone" value="{{ phone_value }}"
+                   placeholder="677 12 34 56" autofocus required>
+            <div class="help">The phone number you gave at the clinic.</div>
+        </div>
+
+        <div class="field">
+            <label for="patient_code">Patient code <span class="required">*</span></label>
+            <input type="text" name="patient_code" id="patient_code" value="{{ code_value }}"
+                   placeholder="CM-2026-XXXXX" required>
+            <div class="help">Printed on your Carnet Numérique card.</div>
+        </div>
+
+        <div class="field">
+            <label for="password">Password <span class="required">*</span></label>
+            <input type="password" name="password" id="password" required minlength="8">
+            <div class="help">At least 8 characters.</div>
+        </div>
+
+        <div class="field">
+            <label for="password2">Confirm password <span class="required">*</span></label>
+            <input type="password" name="password2" id="password2" required minlength="8">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Create account & send code</button>
+    </form>
+
+    <p style="text-align:center; margin-top:16px;">
+        <span class="muted small">Already registered?</span>
+        <a href="/patient/login/" class="small">Log in</a>
+    </p>
+</div>
+{% endblock %}
