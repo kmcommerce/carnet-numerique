@@ -164,5 +164,11 @@ class Patient(models.Model):
         """Short label for the test-data badge (empty string if not test)."""
         return "TEST" if self.is_test_data else ""
 
+    @property
+    def phone_display(self):
+        """Pretty-printed phone (e.g., 677 12 34 56)."""
+        from common.phone import format_phone_for_display
+        return format_phone_for_display(self.phone)
+
     def __str__(self):
         return f"{self.patient_code} — {self.last_name} {self.first_name}"
