@@ -230,3 +230,100 @@ def qr_page(request):
         "patient": patient,
         "qr_data_uri": qr_data_uri,
     })
+
+
+# ============================================================
+# Password reset (SMS OTP)
+# ============================================================
+
+@require_http_methods(["GET", "POST"])
+def forgot_password_view(request):
+    """Patient requests password reset via SMS OTP."""
+    error = None
+    phone_value = ""
+
+    if request.method == "POST":
+        phone = (request.POST.get("phone") or "").strip()
+        phone_value = phone
+
+        digits = "".join(ch for ch in phone if ch.isdigit())
+        if digits.startswith("237") and len(digits) > 3:
+            digits = digits[3:]
+        if digits.startswith("0") and len(digits) > 1:
+            digits = digits[1:]
+
+        if not digits:
+            error = "Please enter your phone number."
+        else:
+            try:
+                patient = Patient.objects.get(phone=digits)
+            except Patient.DoesNotExist:
+                patient = None
+
+            if patient:
+                # Generate OTP and send via SMS
+                otp = patient.generate_otp()
+                from common.sms import send_sms
+                message = f"Carnet Numerique: your password reset code is {otp}. Valid 10 minutes."
+                send_sms(patient.phone, message)
+
+                # Store in session for confirm step
+                request.session["reset_patient_id"] = patient.id
+                return redirect("patient_portal:reset_password")
+
+            # Always redirect to reset page (don't leak whether phone exists)
+            request.session["reset_phone"] = digits
+            return redirect("patient_portal:reset_password")
+
+    return render(request, "patient_portal/forgot_password.html", {
+        "error": error,
+        "phone_value": phone_value,
+    })
+
+
+@require_http_methods(["GET", "POST"])
+def reset_password_view(request):
+    """Patient enters OTP + new password."""
+    patient_id = request.session.get("reset_patient_id")
+    if not patient_id:
+        return redirect("patient_portal:forgot_password")
+
+    try:
+        patient = Patient.objects.get(id=patient_id)
+    except Patient.DoesNotExist:
+        request.session.pop("reset_patient_id", None)
+        return redirect("patient_portal:forgot_password")
+
+    error = None
+
+    if request.method == "POST":
+        otp = (request.POST.get("otp") or "").strip()
+        password = request.POST.get("password") or ""
+        password2 = request.POST.get("password2") or ""
+
+        if not otp or not password:
+            error = "Please fill in all fields."
+        elif password != password2:
+            error = "Passwords do not match."
+        elif len(password) < 8:
+            error = "Password must be at least 8 characters."
+        elif not patient.verify_otp(otp):
+            error = "Invalid or expired code."
+        else:
+            # Success: update password, clear OTP, set session
+            patient.set_portal_password(password)
+            patient.portal_otp_hash = ""
+            patient.portal_otp_expires_at = None
+            patient.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
+
+            request.session.pop("reset_patient_id", None)
+            request.session["patient_id"] = patient.id
+
+            from django.contrib import messages
+            messages.success(request, "Password reset. You are now logged in.")
+            return redirect("patient_portal:dashboard")
+
+    return render(request, "patient_portal/reset_password.html", {
+        "patient": patient,
+        "error": error,
+    })
