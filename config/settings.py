@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "labs",
     "vaccinations",
     "audit",
+    "patient_portal",
 ]
 
 MIDDLEWARE = [

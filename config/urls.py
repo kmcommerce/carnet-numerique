@@ -13,6 +13,10 @@ from config.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Patient portal (self-service, web)
+    path("patient/", include("patient_portal.urls")),
+
+    # Staff app
     path("", home, name="home"),
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

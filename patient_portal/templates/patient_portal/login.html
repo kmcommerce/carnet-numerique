@@ -1,0 +1,35 @@
+{% extends "patient_portal/base.html" %}
+{% block title %}Log in — Carnet Numérique{% endblock %}
+{% block content %}
+<div class="auth-card">
+    <h1>Welcome</h1>
+    <p class="subtitle">Log in to see your medical record.</p>
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="field">
+            <label for="phone">Phone number</label>
+            <input type="tel" name="phone" id="phone" value="{{ phone_value }}"
+                   placeholder="677 12 34 56" autofocus required>
+            <div class="help">Your 9-digit Cameroon number.</div>
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input type="password" name="password" id="password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+    </form>
+
+    <p style="text-align:center; margin-top:16px;">
+        <a href="/patient/forgot-password/" class="muted small">Forgot your password?</a>
+    </p>
+    <p style="text-align:center; margin-top:8px;">
+        <span class="muted small">New here?</span>
+        <a href="/patient/signup/" class="small">Sign up with your patient code</a>
+    </p>
+</div>
+{% endblock %}

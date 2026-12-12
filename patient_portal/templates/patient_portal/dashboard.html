@@ -1,0 +1,16 @@
+{% extends "patient_portal/base.html" %}
+{% block title %}My record — Carnet Numérique{% endblock %}
+{% block content %}
+<div class="hero">
+    <h1>Hello, {{ patient.first_name }} {{ patient.last_name }}</h1>
+    <div class="date">Patient code: {{ patient.patient_code }}</div>
+</div>
+
+<div class="card">
+    <h2>Your record</h2>
+    <p>Full dashboard coming in the next step. For now, you're logged in!</p>
+    <p><strong>Name:</strong> {{ patient.first_name }} {{ patient.last_name }}</p>
+    <p><strong>Phone:</strong> {{ patient.phone_display }}</p>
+    <p><strong>Consent:</strong> {{ patient.consent_label }}</p>
+</div>
+{% endblock %}

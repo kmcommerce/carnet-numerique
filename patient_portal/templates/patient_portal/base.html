@@ -1,0 +1,56 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Carnet Numérique — Patient{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
+    <style>
+        body { background: #fefcf8; }
+        .patient-header {
+            background: linear-gradient(135deg, #1e6f5c 0%, #155344 100%);
+            color: #fff;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .patient-header .brand { color: #fff; font-weight: 700; font-size: 18px; text-decoration: none; }
+        .patient-header nav a { color: #fff; margin-left: 16px; text-decoration: none; font-size: 14px; opacity: 0.9; }
+        .patient-header nav a:hover { opacity: 1; text-decoration: underline; }
+        .patient-main { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+        .patient-footer { text-align: center; padding: 24px 16px; color: var(--muted); font-size: 12px; }
+    </style>
+</head>
+<body>
+    <header class="patient-header">
+        <a href="/patient/" class="brand">📋 Carnet Numérique</a>
+        {% if request.session.patient_id %}
+            <nav>
+                <a href="/patient/">My Record</a>
+                <a href="/patient/qr/">My QR</a>
+                <a href="/patient/logout/">Log out</a>
+            </nav>
+        {% endif %}
+    </header>
+
+    {% if messages %}
+        <div class="messages" style="max-width:640px; margin:16px auto 0; padding:0 16px;">
+            {% for m in messages %}
+                <div class="message message-{{ m.tags }}">{{ m }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <main class="patient-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="patient-footer">
+        Carnet Numérique &middot; Your medical record, always with you &middot; Made in Cameroon
+    </footer>
+</body>
+</html>
