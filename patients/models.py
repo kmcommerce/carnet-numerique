@@ -3,6 +3,9 @@ import uuid
 from datetime import date
 
 from django.db import models
+from django.contrib.auth.hashers import make_password, check_password
+from django.utils import timezone
+import uuid
 
 from common.phone import normalize_phone
 from facilities.models import Region
@@ -85,6 +88,11 @@ class Patient(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Portal authentication (nullable — only set when patient signs up)
+    portal_password_hash = models.CharField(max_length=128, blank=True, help_text="Hashed password for patient portal")
+    portal_otp_hash = models.CharField(max_length=128, blank=True, help_text="Hashed OTP for verification")
+    portal_otp_expires_at = models.DateTimeField(null=True, blank=True, help_text="Expiration time for OTP")
+
     class Meta:
         ordering = ["last_name", "first_name"]
         indexes = [
@@ -109,6 +117,31 @@ class Patient(models.Model):
     # ------------------------------------------------------------------
     # Convenience properties
     # ------------------------------------------------------------------
+    # ============ PORTAL AUTH METHODS ============
+    def set_portal_password(self, raw_password):
+        self.portal_password_hash = make_password(raw_password)
+        self.save(update_fields=["portal_password_hash"])
+
+    def check_portal_password(self, raw_password):
+        return check_password(raw_password, self.portal_password_hash)
+
+    def generate_otp(self):
+        """Generate a 6-digit OTP, save its hash, and return the plaintext OTP."""
+        import secrets
+        plain_otp = f"{secrets.randbelow(900000) + 100000}"
+        self.portal_otp_hash = make_password(plain_otp)
+        self.portal_otp_expires_at = timezone.now() + timezone.timedelta(minutes=10)
+        self.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
+        return plain_otp
+
+    def verify_otp(self, plain_otp):
+        """Check if the OTP is valid and not expired."""
+        if not self.portal_otp_hash or not self.portal_otp_expires_at:
+            return False
+        if timezone.now() > self.portal_otp_expires_at:
+            return False
+        return check_password(plain_otp, self.portal_otp_hash)
+
     @property
     def consent_given(self):
         """Backward-compatible boolean: True if consent status is GIVEN."""
