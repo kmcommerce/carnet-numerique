@@ -5,7 +5,7 @@ Supported providers:
 - twilio (default for pilot)
 - camtel (placeholder for future integration)
 
-Set SMS_PROVIDER in .env. If SMS_ENABLED=False, messages are printed to console.
+Set SMS_PROVIDER in .env. If SMS_ENABLED=False, messages are printed to stdout.
 """
 import logging
 import os
@@ -24,7 +24,7 @@ def send_sms(to_phone: str, message: str) -> bool:
         logger.warning("SMS skipped: empty phone number")
         return False
 
-    # Basic normalization (assume Cameroon 9 digits if no country code)
+    # Normalize phone (assume Cameroon 9 digits if no country code)
     to_phone = "".join(ch for ch in to_phone if ch.isdigit() or ch == "+")
     if not to_phone.startswith("+"):
         if len(to_phone) == 9:
@@ -35,7 +35,11 @@ def send_sms(to_phone: str, message: str) -> bool:
 
     enabled = os.getenv("SMS_ENABLED", "False").lower() in ("1", "true", "yes")
     if not enabled:
-        logger.info(f"[SMS SIMULATION] To: {to_phone} | Message: {message}")
+        # Print to stdout so it's always visible in terminal / docker logs
+        print("")
+        print(f"[SMS SIMULATION] To: {to_phone}")
+        print(f"[SMS SIMULATION] Message: {message}")
+        print("")
         return True
 
     provider = os.getenv("SMS_PROVIDER", "twilio").lower()
