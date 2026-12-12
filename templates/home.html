@@ -2,46 +2,71 @@
 {% block title %}Home — Carnet Numérique{% endblock %}
 {% block content %}
 
+<div class="hero">
+    <h1>Welcome back, Madame Chafeh</h1>
+    <div class="date">Today is {% now "l, F j, Y" %}</div>
+</div>
+
+{% if is_search %}
+    <div class="card">
+        <h2>Results for “{{ q }}” <span class="muted">({{ patients|length }})</span></h2>
+        {% if patients %}
+            {% include "partials/patient_table.html" %}
+        {% else %}
+            <div class="empty-state">
+                <div class="icon">🔍</div>
+                <p>No patient matched “<strong>{{ q }}</strong>”.</p>
+                <p><a href="/patients/new/" class="btn btn-primary">+ Register this patient</a></p>
+            </div>
+        {% endif %}
+    </div>
+{% else %}
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="label">Today's visits</div>
+            <div class="value">{{ today_visits|length }}</div>
+            <div class="note">{% if today_visits %}Recorded today{% else %}No visits yet{% endif %}</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Recent patients</div>
+            <div class="value">{{ recent_patients|length }}</div>
+            <div class="note">Last 20 registered</div>
+        </div>
+        <div class="stat-card {% if missing_consent %}warning{% endif %}">
+            <div class="label">Consent pending</div>
+            <div class="value">{{ missing_consent|length }}</div>
+            <div class="note">{% if missing_consent %}Needs follow-up{% else %}All clear ✓{% endif %}</div>
+        </div>
+    </div>
+{% endif %}
+
 <div class="card">
     <h1>Find a patient</h1>
+    <p class="subtitle">Search by code, name, phone, or CNI</p>
     <form method="get" action="/" class="search-form">
         <input type="search" name="q" id="q" value="{{ q }}"
-               placeholder="Patient code, name, phone, or CNI…"
+               placeholder="Try 'CM-2026', 'Marie', or '677'…"
                autofocus autocomplete="off">
         <button type="submit" class="btn btn-primary">Search</button>
         {% if q %}<a href="/" class="btn btn-secondary">Clear</a>{% endif %}
     </form>
     <p class="muted small">
-        Examples: <code>CM-2026</code>, <code>Jean</code>, <code>677</code>,
-        <code>+237677</code>, or <code>CM-2026-49018</code>.
+        Examples: <code>CM-2026</code>, <code>Jean</code>, <code>677</code>, <code>+237677</code>, or <code>CM-2026-49018</code>.
     </p>
 </div>
 
-{% if is_search %}
-    <div class="card">
-        <h2>Results for "{{ q }}" <span class="muted">({{ patients|length }})</span></h2>
-        {% if patients %}
-            {% include "partials/patient_table.html" %}
-        {% else %}
-            <div class="empty-state">
-                <p>No patient matched "<strong>{{ q }}</strong>".</p>
-                <p><a href="/patients/new/" class="btn btn-primary">Register this patient</a></p>
-            </div>
-        {% endif %}
-    </div>
-{% else %}
-
+{% if not is_search %}
     {% if missing_consent %}
         <div class="card consent-warning-card">
             <h2>⚠ Consent missing <span class="muted">({{ missing_consent|length }})</span></h2>
-            <p class="muted small">These patients were registered without recorded consent. Follow up to complete the record.</p>
+            <p class="muted small">These patients need consent recorded. Follow up to complete their record.</p>
             <table class="data-table">
                 <thead><tr><th>Code</th><th>Name</th><th>Registered</th><th></th></tr></thead>
                 <tbody>
                     {% for p in missing_consent %}
                         <tr>
                             <td><code>{{ p.patient_code }}</code></td>
-                            <td>{{ p.last_name }} {{ p.first_name }}</td>
+                            <td><div class="name-cell"><span class="avatar">{{ p.last_name|first|upper }}{{ p.first_name|first|upper }}</span>{{ p.last_name }} {{ p.first_name }}</div></td>
                             <td>{{ p.created_at|date:"Y-m-d" }}</td>
                             <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Fix</a></td>
                         </tr>
@@ -53,7 +78,7 @@
 
     {% if today_visits %}
         <div class="card">
-            <h2>Today's visits <span class="muted">({{ today_visits|length }})</span> <span class="muted small">— {{ today|date:"D, M j" }}</span></h2>
+            <h2>Today's visits <span class="muted">({{ today_visits|length }})</span></h2>
             <table class="data-table">
                 <thead><tr><th>Time</th><th>Patient</th><th>Facility</th><th>Diagnosis</th></tr></thead>
                 <tbody>
@@ -76,16 +101,18 @@
             {% include "partials/patient_table.html" with patients=recent_patients %}
         {% else %}
             <div class="empty-state">
-                <p>No patients yet.</p>
-                <p><a href="/patients/new/" class="btn btn-primary">Register the first patient</a></p>
+                <div class="icon">👋</div>
+                <p>No patients yet. Register the first one to get started.</p>
+                <p><a href="/patients/new/" class="btn btn-primary">+ Register first patient</a></p>
             </div>
         {% endif %}
     </div>
 
     <div class="card">
         <h2>Quick actions</h2>
-        <p>
+        <p style="display:flex; gap:12px; flex-wrap:wrap; margin:0;">
             <a href="/patients/new/" class="btn btn-primary">+ Register new patient</a>
+            <a href="/visits/new/" class="btn btn-secondary">+ Add visit</a>
         </p>
     </div>
 {% endif %}

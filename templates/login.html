@@ -2,13 +2,11 @@
 {% block title %}Log in — Carnet Numérique{% endblock %}
 {% block content %}
 <div class="auth-card">
-    <h1>Log in</h1>
-    <p class="muted">Staff sign in. Patients, ask a nurse for help.</p>
+    <h1>Welcome back</h1>
+    <p class="subtitle">Staff sign in. Patients, ask a nurse for help.</p>
 
     {% if form.errors %}
-        <div class="alert alert-error">
-            Username or password is incorrect. Please try again.
-        </div>
+        <div class="alert alert-error">Username or password is incorrect. Please try again.</div>
     {% endif %}
 
     <form method="post">

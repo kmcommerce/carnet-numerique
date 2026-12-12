@@ -15,9 +15,14 @@
             <tr>
                 <td>
                     <code>{{ p.patient_code }}</code>
-                    {% if p.is_test_data %}<span class="badge badge-test" title="Test data — will be removed by cleanup">TEST</span>{% endif %}
+                    {% if p.is_test_data %}<span class="badge badge-test" title="Test data">TEST</span>{% endif %}
                 </td>
-                <td>{{ p.last_name }} {{ p.first_name }}</td>
+                <td>
+                    <div class="name-cell">
+                        <span class="avatar">{{ p.last_name|first|upper }}{{ p.first_name|first|upper }}</span>
+                        {{ p.last_name }} {{ p.first_name }}
+                    </div>
+                </td>
                 <td>{% if p.phone_display %}{{ p.phone_display }}{% else %}—{% endif %}</td>
                 <td>{% if p.date_of_birth %}{{ p.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</td>
                 <td>{{ p.get_region_display|default:"—" }}</td>
@@ -30,7 +35,7 @@
                         <span class="badge badge-warning">⚠ Pending</span>
                     {% endif %}
                 </td>
-                <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Open</a></td>
+                <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Open →</a></td>
             </tr>
         {% endfor %}
     </tbody>
