@@ -7,7 +7,6 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
-    path("reports/", views.reports_stub, name="reports"),
 
     # Staff management
     path("staff/", views.staff_list, name="staff_list"),
@@ -24,4 +23,8 @@ urlpatterns = [
     path("facilities/<int:facility_id>/edit/", views.facility_edit, name="facility_edit"),
     path("facilities/<int:facility_id>/approve/", views.facility_approve, name="facility_approve"),
     path("facilities/<int:facility_id>/deactivate/", views.facility_deactivate, name="facility_deactivate"),
+
+    # Reports
+    path("reports/", views.reports_page, name="reports"),
+    path("reports/<str:slug>/download/", views.download_report_csv, name="report_download"),
 ]

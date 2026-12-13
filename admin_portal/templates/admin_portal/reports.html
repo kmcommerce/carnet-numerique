@@ -1,0 +1,98 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Reports — Admin{% endblock %}
+{% block content %}
+
+<h1>📈 Reports</h1>
+
+{% if not user.is_superuser %}
+    <div class="alert alert-warning">
+        <strong>Reports are restricted to superusers.</strong>
+        Contact the administrator to request access.
+    </div>
+{% endif %}
+
+<!-- Live stats -->
+<div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 24px;">
+    <div class="stat-card">
+        <div class="label">Consented patients</div>
+        <div class="value">{{ consented_patients }}</div>
+        <div class="note">Opted in to data sharing</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Consented visits</div>
+        <div class="value">{{ consented_visits }}</div>
+        <div class="note">Available for reports</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Consented vaccinations</div>
+        <div class="value">{{ consented_vaccinations }}</div>
+        <div class="note">Available for reports</div>
+    </div>
+</div>
+
+<!-- Available reports -->
+<div class="card">
+    <h2>Available reports</h2>
+    <p class="muted small">All reports contain anonymized data only — no names, phone numbers, or IDs.</p>
+
+    {% for report in reports %}
+        <div style="padding: 20px 0; border-bottom: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap;">
+                <div style="flex: 1;">
+                    <h3 style="margin: 0 0 4px;">{{ report.name }}</h3>
+                    <p class="muted small" style="margin: 0;">{{ report.description }}</p>
+                </div>
+
+                <form method="post" action="/admin-portal/reports/{{ report.slug }}/download/" style="display: flex; gap: 8px; align-items: end;">
+                    {% csrf_token %}
+                    {% if report.supports_date_filter %}
+                        <div class="field" style="margin: 0; min-width: 140px;">
+                            <label style="font-size: 11px;">From</label>
+                            <input type="date" name="from" style="padding: 6px 8px; font-size: 13px;">
+                        </div>
+                        <div class="field" style="margin: 0; min-width: 140px;">
+                            <label style="font-size: 11px;">To</label>
+                            <input type="date" name="to" style="padding: 6px 8px; font-size: 13px;">
+                        </div>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary btn-sm" {% if not user.is_superuser %}disabled{% endif %}>
+                        ⬇ Download CSV
+                    </button>
+                </form>
+            </div>
+        </div>
+    {% empty %}
+        <p class="muted">No reports available.</p>
+    {% endfor %}
+</div>
+
+<!-- Recent downloads -->
+<div class="card">
+    <h2>Recent downloads</h2>
+    {% if recent_downloads %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Who</th>
+                    <th>What</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_downloads %}
+                    <tr>
+                        <td>{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+                        <td>{{ log.actor.username|default:"—" }}</td>
+                        <td>{{ log.description|truncatechars:80 }}</td>
+                        <td><code>{{ log.ip_address|default:"—" }}</code></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted">No downloads yet.</p>
+    {% endif %}
+</div>
+
+{% endblock %}

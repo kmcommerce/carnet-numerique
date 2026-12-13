@@ -72,11 +72,102 @@ def dashboard(request):
     return render(request, "admin_portal/dashboard.html", context)
 
 
-def reports_stub(request):
+def reports_page(request):
+    """Reports UI — displays available reports and download buttons."""
     resp = _require_admin(request)
     if resp:
         return resp
-    return render(request, "admin_portal/reports_stub.html", {})
+
+    from patients.models import Patient
+    from visits.models import Visit
+    from vaccinations.models import Vaccination
+    from audit.models import AuditLog
+    from analytics.reports import REPORT_REGISTRY
+
+    # Stats on consented patients
+    consented_patients = Patient.objects.filter(data_sharing_consent=True)
+    consented_count = consented_patients.count()
+
+    # Count visits/vaccinations for consented patients only
+    consented_visits = Visit.objects.filter(
+        patient__in=consented_patients,
+        patient__data_sharing_consent=True,
+    ).count()
+    consented_vaccinations = Vaccination.objects.filter(
+        patient__in=consented_patients,
+        patient__data_sharing_consent=True,
+    ).count()
+
+    # Build reports list with metadata
+    reports = []
+    for slug, meta in REPORT_REGISTRY.items():
+        reports.append({
+            "slug": slug,
+            "name": meta["name"],
+            "description": meta["description"],
+            "supports_date_filter": meta["supports_date_filter"],
+        })
+
+    # Recent downloads (last 10)
+    recent_downloads = AuditLog.objects.filter(
+        description__startswith="downloaded report"
+    ).order_by("-timestamp")[:10]
+
+    context = {
+        "consented_patients": consented_count,
+        "consented_visits": consented_visits,
+        "consented_vaccinations": consented_vaccinations,
+        "reports": reports,
+        "recent_downloads": recent_downloads,
+    }
+    return render(request, "admin_portal/reports.html", context)
+
+
+def download_report_csv(request, slug):
+    """Handle CSV download from admin portal (POST with CSRF)."""
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    if not request.user.is_superuser:
+        from django.contrib import messages
+        messages.error(request, "Reports are restricted to superusers.")
+        return redirect("admin_portal:reports")
+
+    from analytics.reports import REPORT_REGISTRY
+    from analytics.csv_export import to_csv_response
+    from datetime import datetime
+    from audit.models import AuditLog
+    from audit.utils import audit
+
+    meta = REPORT_REGISTRY.get(slug)
+    if not meta:
+        messages.error(request, f"Unknown report: {slug}")
+        return redirect("admin_portal:reports")
+
+    def parse_date(v):
+        if not v:
+            return None
+        try:
+            return datetime.strptime(v, "%Y-%m-%d").date()
+        except (ValueError, TypeError):
+            return None
+
+    from_date = parse_date(request.POST.get("from"))
+    to_date = parse_date(request.POST.get("to"))
+
+    if meta["supports_date_filter"]:
+        rows = meta["function"](start_date=from_date, end_date=to_date)
+    else:
+        rows = meta["function"]()
+
+    audit(
+        request,
+        AuditLog.Action.UPDATE,
+        description=f"downloaded report '{slug}' from admin portal (rows={len(rows)})",
+    )
+
+    return to_csv_response(rows, filename_prefix=slug)
 
 
 # ============================================================

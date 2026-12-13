@@ -10,6 +10,8 @@ from config.views import (
     home, patient_card, patient_detail, patient_new,
     patient_record_consent, visit_new,
 )
+from analytics import api_views as analytics_api
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -32,6 +34,13 @@ urlpatterns = [
     path("api/v1/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/v1/", include("patients.urls")),
     path("api/v1/", include("visits.urls")),
+
+    # Reports API (superuser-only CSV exports)
+    path("api/v1/reports/", analytics_api.list_reports, name="api_reports_list"),
+    path("api/v1/reports/regional_summary/", analytics_api.download_regional_summary, name="api_report_regional"),
+    path("api/v1/reports/diagnosis_trends/", analytics_api.download_diagnosis_trends, name="api_report_diagnosis"),
+    path("api/v1/reports/vaccination_coverage/", analytics_api.download_vaccination_coverage, name="api_report_vaccination"),
+    path("api/v1/reports/prescription_patterns/", analytics_api.download_prescription_patterns, name="api_report_prescription"),
 ]
 
 if settings.DEBUG:
