@@ -34,9 +34,11 @@ def _year_from_date(d):
 
 
 def _year_month_from_datetime(dt):
-    """Return 'YYYY-MM' string, or None."""
+    """Return 'YYYY-MM' string, or None. Handles both datetime and string input."""
     if not dt:
         return None
+    if isinstance(dt, str):
+        return dt[:7]  # 'YYYY-MM' from ISO strings
     return dt.strftime("%Y-%m")
 
 

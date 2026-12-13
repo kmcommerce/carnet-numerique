@@ -5,6 +5,7 @@ These tests create a patient with real PII, anonymize the record,
 and assert that none of the PII appears in the output.
 """
 from django.test import TestCase
+from django.utils import timezone
 from datetime import date
 from patients.models import Patient
 from facilities.models import Facility, Region
@@ -47,7 +48,7 @@ class AnonymizationTests(TestCase):
         self.visit = Visit.objects.create(
             patient=self.patient,
             facility=self.facility,
-            visit_date="2026-12-15T10:00:00Z",
+            visit_date=timezone.now(),
             diagnosis="Paludisme simple",
             notes="Patient's brother Jean was here",
             is_test_data=True,
