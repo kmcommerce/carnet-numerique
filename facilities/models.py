@@ -38,6 +38,18 @@ class Facility(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Approval system (pilot: facilities must be approved by admin before use)
+    is_active = models.BooleanField(
+        default=False, db_index=True,
+        help_text="Only active facilities can be used to record visits. Set to True after admin approval."
+    )
+    approved_at = models.DateTimeField(null=True, blank=True, help_text="When the facility was approved by admin")
+    approved_by = models.ForeignKey(
+        "auth.User", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="approved_facilities",
+        help_text="Admin user who approved this facility"
+    )
+
     class Meta:
         ordering = ["name"]
         verbose_name_plural = "Facilities"

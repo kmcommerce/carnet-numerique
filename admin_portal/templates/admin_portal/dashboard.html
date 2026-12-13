@@ -1,0 +1,45 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Dashboard — Admin{% endblock %}
+{% block content %}
+
+<h1>Dashboard</h1>
+
+<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+    <div class="stat-card">
+        <div class="label">Total patients</div>
+        <div class="value">{{ total_patients }}</div>
+        <div class="note">All records</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Facilities</div>
+        <div class="value">{{ total_facilities }}</div>
+        <div class="note">Active clinics</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Visits today</div>
+        <div class="value">{{ visits_today }}</div>
+        <div class="note">Across all clinics</div>
+    </div>
+    <div class="stat-card {% if consent_pending %}warning{% endif %}">
+        <div class="label">Consent pending</div>
+        <div class="value">{{ consent_pending }}</div>
+        <div class="note">Needs follow-up</div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 24px;">
+    <h2>Quick actions</h2>
+    <p style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0;">
+        <a href="/admin/" target="_blank" class="btn btn-primary">Manage data (Django Admin) ↗</a>
+        <a href="/admin-portal/reports/" class="btn btn-secondary">📈 View reports</a>
+        <a href="/" target="_blank" class="btn btn-secondary">Staff portal ↗</a>
+    </p>
+</div>
+
+<div class="card">
+    <h2>Staff accounts</h2>
+    <p>Total admin staff: <strong>{{ total_staff }}</strong></p>
+    <p class="muted small">Manage staff accounts at <a href="/admin/auth/user/" target="_blank">Django Admin → Users ↗</a></p>
+</div>
+
+{% endblock %}

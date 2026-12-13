@@ -1,0 +1,99 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Facilities — Admin{% endblock %}
+{% block content %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+    <h1 style="margin: 0;">🏥 Facilities</h1>
+    <a href="/admin-portal/facilities/create/" class="btn btn-primary">+ Create facility</a>
+</div>
+
+<!-- Filters -->
+<form method="get" class="card" style="padding: 16px; margin-bottom: 20px;">
+    <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end;">
+        <div class="field" style="margin: 0;">
+            <label for="region">Region</label>
+            <select name="region" id="region">
+                <option value="">All regions</option>
+                {% for code, label in regions %}
+                    <option value="{{ code }}" {% if selected_region == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field" style="margin: 0;">
+            <label for="status">Status</label>
+            <select name="status" id="status">
+                <option value="">All statuses</option>
+                <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active only</option>
+                <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Pending approval only</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Apply</button>
+    </div>
+</form>
+
+<!-- Facility table -->
+<div class="card" style="padding: 0; overflow: hidden;">
+    <table class="data-table" style="margin: 0;">
+        <thead>
+            <tr>
+                <th>Facility</th>
+                <th>Region</th>
+                <th>Patients</th>
+                <th>Visits</th>
+                <th>Status</th>
+                <th>Approved</th>
+                <th style="text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in facilities %}
+                <tr>
+                    <td>
+                        <strong>{{ f.name }}</strong><br>
+                        <code class="small">{{ f.code }}</code>
+                    </td>
+                    <td>{{ f.get_region_display|default:"—" }}</td>
+                    <td>{{ f.patient_count }}</td>
+                    <td>{{ f.visit_count }}</td>
+                    <td>
+                        {% if f.is_active %}
+                            <span class="badge badge-ok">✓ Active</span>
+                        {% else %}
+                            <span class="badge badge-warning">⚠ Pending</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if f.approved_at %}
+                            {{ f.approved_at|date:"Y-m-d" }}<br>
+                            <span class="muted small">by {{ f.approved_by.username|default:"—" }}</span>
+                        {% else %}
+                            <span class="muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="/admin-portal/facilities/{{ f.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                        {% if f.is_active %}
+                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ f.name }}? Staff will not be able to record visits here.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--danger);">Deactivate</button>
+                            </form>
+                        {% else %}
+                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/approve/" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 32px; color: var(--muted);">
+                        No facilities found. <a href="/admin-portal/facilities/create/">Create the first one</a>.
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

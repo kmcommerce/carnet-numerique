@@ -1,0 +1,65 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Create staff — Admin{% endblock %}
+{% block content %}
+
+<h1>Create staff</h1>
+
+{% if errors %}
+    <div class="alert alert-error">
+        {% for e in errors %}{{ e }}<br>{% endfor %}
+    </div>
+{% endif %}
+
+<form method="post" class="card">
+    {% csrf_token %}
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>First name *</label>
+            <input type="text" name="first_name" required>
+        </div>
+        <div class="field">
+            <label>Last name *</label>
+            <input type="text" name="last_name" required>
+        </div>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Username *</label>
+            <input type="text" name="username" required>
+        </div>
+        <div class="field">
+            <label>Email</label>
+            <input type="email" name="email">
+        </div>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Facility *</label>
+            <select name="facility" required>
+                <option value="">— Select —</option>
+                {% for f in facilities %}
+                    <option value="{{ f.id }}">{{ f.name }} ({{ f.code }}) — {{ f.get_region_display }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label>Role *</label>
+            <select name="role" required>
+                <option value="">— Select —</option>
+                {% for code, label in roles %}
+                    <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Create staff</button>
+        <a href="/admin-portal/staff/" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+{% endblock %}

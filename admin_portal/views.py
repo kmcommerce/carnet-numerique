@@ -1,0 +1,459 @@
+"""
+Admin Portal — management UI for clinic administrators.
+Access restricted to is_staff=True users.
+"""
+from django.contrib import messages
+from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+from facilities.models import Facility, Region
+from accounts.models import Staff
+from django.contrib.auth import get_user_model
+from django.db.models import Count
+
+
+def _require_admin(request):
+    """Return redirect if not logged in as staff, else None."""
+    if not request.user.is_authenticated:
+        return redirect("admin_portal:login")
+    if not request.user.is_staff:
+        messages.error(request, "You don't have admin access.")
+        return redirect("/")
+    return None
+
+
+@require_http_methods(["GET", "POST"])
+def login_view(request):
+    if request.user.is_authenticated and request.user.is_staff:
+        return redirect("admin_portal:dashboard")
+
+    error = None
+    if request.method == "POST":
+        username = request.POST.get("username", "")
+        password = request.POST.get("password", "")
+        user = authenticate(request, username=username, password=password)
+        if user and user.is_staff:
+            auth_login(request, user)
+            return redirect("admin_portal:dashboard")
+        elif user and not user.is_staff:
+            error = "Your account does not have admin access."
+        else:
+            error = "Invalid username or password."
+
+    return render(request, "admin_portal/login.html", {"error": error})
+
+
+def logout_view(request):
+    auth_logout(request)
+    return redirect("admin_portal:login")
+
+
+def dashboard(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    from patients.models import Patient
+    from facilities.models import Facility
+    from visits.models import Visit
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+
+    today = timezone.now().date()
+
+    context = {
+        "total_patients": Patient.objects.count(),
+        "total_facilities": Facility.objects.count(),
+        "total_staff": User.objects.filter(is_staff=True).count(),
+        "visits_today": Visit.objects.filter(visit_date__date=today).count(),
+        "consent_pending": Patient.objects.exclude(consent_status="given").count(),
+    }
+    return render(request, "admin_portal/dashboard.html", context)
+
+
+def reports_stub(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+    return render(request, "admin_portal/reports_stub.html", {})
+
+
+# ============================================================
+# Facility Management
+# ============================================================
+def facility_list(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    # Filters
+    region = (request.GET.get("region") or "").strip()
+    status_filter = (request.GET.get("status") or "").strip()  # active / inactive / pending
+
+    qs = Facility.objects.all().order_by("name")
+    if region:
+        qs = qs.filter(region=region)
+    if status_filter == "active":
+        qs = qs.filter(is_active=True)
+    elif status_filter == "inactive" or status_filter == "pending":
+        qs = qs.filter(is_active=False)
+
+    # Annotate with counts
+    from django.db.models import Count
+    qs = qs.annotate(
+        patient_count=Count("visits__patient", distinct=True),
+        visit_count=Count("visits"),
+    )
+
+    context = {
+        "facilities": qs,
+        "regions": Region.choices,
+        "selected_region": region,
+        "selected_status": status_filter,
+    }
+    return render(request, "admin_portal/facility_list.html", context)
+
+
+def facility_create(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    if request.method == "POST":
+        name = (request.POST.get("name") or "").strip()
+        code = (request.POST.get("code") or "").strip().upper()
+        phone = (request.POST.get("phone") or "").strip()
+        quartier = (request.POST.get("quartier") or "").strip()
+        city = (request.POST.get("city") or "").strip()
+        region = (request.POST.get("region") or "").strip()
+        landmark = (request.POST.get("landmark") or "").strip()
+
+        errors = []
+        if not name:
+            errors.append("Name is required.")
+        if not code:
+            errors.append("Code is required.")
+        if Facility.objects.filter(code=code).exists():
+            errors.append(f"Code '{code}' is already taken.")
+
+        if errors:
+            return render(request, "admin_portal/facility_create.html", {
+                "errors": errors,
+                "regions": Region.choices,
+            })
+
+        f = Facility.objects.create(
+            name=name,
+            code=code,
+            phone=phone,
+            quartier=quartier,
+            city=city,
+            region=region,
+            landmark=landmark,
+            is_active=False,  # Pending approval
+        )
+
+        from audit.models import AuditLog
+        from audit.utils import audit
+        audit(request, AuditLog.Action.CREATE, description=f"created facility {code} (pending approval)")
+
+        return redirect("admin_portal:facility_list")
+
+    return render(request, "admin_portal/facility_create.html", {
+        "regions": Region.choices,
+    })
+
+
+def facility_edit(request, facility_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    facility = Facility.objects.get(id=facility_id)
+
+    if request.method == "POST":
+        facility.name = (request.POST.get("name") or facility.name).strip()
+        facility.phone = (request.POST.get("phone") or "").strip()
+        facility.quartier = (request.POST.get("quartier") or "").strip()
+        facility.city = (request.POST.get("city") or "").strip()
+        facility.region = (request.POST.get("region") or facility.region).strip()
+        facility.landmark = (request.POST.get("landmark") or "").strip()
+        facility.save()
+
+        from audit.models import AuditLog
+        from audit.utils import audit
+        audit(request, AuditLog.Action.UPDATE, description=f"edited facility {facility.code}")
+
+        return redirect("admin_portal:facility_list")
+
+    return render(request, "admin_portal/facility_edit.html", {
+        "facility": facility,
+        "regions": Region.choices,
+    })
+
+
+@require_http_methods(["POST"])
+def facility_approve(request, facility_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    facility = Facility.objects.get(id=facility_id)
+    facility.is_active = True
+    facility.approved_at = timezone.now()
+    facility.approved_by = request.user
+    facility.save()
+
+    from audit.models import AuditLog
+    from audit.utils import audit
+    audit(request, AuditLog.Action.UPDATE, description=f"approved facility {facility.code}")
+
+    return redirect("admin_portal:facility_list")
+
+
+@require_http_methods(["POST"])
+def facility_deactivate(request, facility_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    facility = Facility.objects.get(id=facility_id)
+    facility.is_active = False
+    facility.save()
+
+    from audit.models import AuditLog
+    from audit.utils import audit
+    audit(request, AuditLog.Action.UPDATE, description=f"deactivated facility {facility.code}")
+
+    return redirect("admin_portal:facility_list")
+
+
+# ============================================================
+# Staff Management (appended — was missing)
+# ============================================================
+from django.contrib.auth import get_user_model
+from django.db.models import Count
+from facilities.models import Facility as FacilityModel, Region
+from accounts.models import Staff
+
+
+def staff_list(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+
+    region = (request.GET.get("region") or "").strip()
+    facility_id = (request.GET.get("facility") or "").strip()
+    role = (request.GET.get("role") or "").strip()
+
+    qs = User.objects.filter(is_staff=True).select_related("staff_profile__facility")
+    if region:
+        qs = qs.filter(staff_profile__facility__region=region)
+    if facility_id:
+        try:
+            qs = qs.filter(staff_profile__facility_id=int(facility_id))
+        except ValueError:
+            pass
+    if role:
+        qs = qs.filter(staff_profile__role=role)
+    qs = qs.order_by("username")
+
+    facility_qs = FacilityModel.objects.order_by("name")
+    if region:
+        facility_qs = facility_qs.filter(region=region)
+
+    return render(request, "admin_portal/staff_list.html", {
+        "staff_users": qs,
+        "regions": Region.choices,
+        "facilities": facility_qs,
+        "roles": Staff.Role.choices,
+        "selected_region": region,
+        "selected_facility": facility_id,
+        "selected_role": role,
+    })
+
+
+def staff_create(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+
+    if request.method == "POST":
+        username = (request.POST.get("username") or "").strip()
+        first_name = (request.POST.get("first_name") or "").strip()
+        last_name = (request.POST.get("last_name") or "").strip()
+        email = (request.POST.get("email") or "").strip()
+        facility_id = request.POST.get("facility") or ""
+        role = request.POST.get("role") or ""
+
+        errors = []
+        if not username:
+            errors.append("Username is required.")
+        if User.objects.filter(username=username).exists():
+            errors.append("Username already taken.")
+        if not first_name or not last_name:
+            errors.append("First and last name required.")
+        if not facility_id:
+            errors.append("Facility is required.")
+        if not role:
+            errors.append("Role is required.")
+
+        if errors:
+            return render(request, "admin_portal/staff_create.html", {
+                "errors": errors,
+                "facilities": FacilityModel.objects.order_by("name"),
+                "roles": Staff.Role.choices,
+            })
+
+        import secrets
+        temp_password = secrets.token_urlsafe(12)
+
+        user = User.objects.create_user(
+            username=username, email=email, password=temp_password,
+            first_name=first_name, last_name=last_name,
+            is_staff=True, is_active=True,
+        )
+
+        facility = FacilityModel.objects.get(id=facility_id)
+        Staff.objects.create(
+            user=user,
+            full_name=f"{first_name} {last_name}",
+            facility=facility,
+            role=role,
+        )
+
+        from audit.models import AuditLog
+        from audit.utils import audit
+        audit(request, AuditLog.Action.CREATE, description=f"created staff {username}")
+
+        return render(request, "admin_portal/staff_created.html", {
+            "user": user, "temp_password": temp_password, "facility": facility,
+        })
+
+    return render(request, "admin_portal/staff_create.html", {
+        "facilities": FacilityModel.objects.order_by("name"),
+        "roles": Staff.Role.choices,
+    })
+
+
+def staff_edit(request, user_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+    user = User.objects.get(id=user_id)
+
+    if request.method == "POST":
+        user.first_name = request.POST.get("first_name", user.first_name)
+        user.last_name = request.POST.get("last_name", user.last_name)
+        user.email = request.POST.get("email", user.email)
+        user.save()
+
+        try:
+            staff = user.staff_profile
+            staff.full_name = f"{user.first_name} {user.last_name}"
+            staff.facility_id = request.POST.get("facility") or staff.facility_id
+            staff.role = request.POST.get("role") or staff.role
+            staff.save()
+        except Staff.DoesNotExist:
+            pass
+
+        from audit.models import AuditLog
+        from audit.utils import audit
+        audit(request, AuditLog.Action.UPDATE, description=f"edited staff {user.username}")
+
+        return redirect("admin_portal:staff_list")
+
+    return render(request, "admin_portal/staff_edit.html", {
+        "edit_user": user,
+        "staff": getattr(user, "staff_profile", None),
+        "facilities": FacilityModel.objects.order_by("name"),
+        "roles": Staff.Role.choices,
+    })
+
+
+@require_http_methods(["POST"])
+def staff_activate(request, user_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+    user = User.objects.get(id=user_id)
+    user.is_active = True
+    user.save()
+
+    from audit.models import AuditLog
+    from audit.utils import audit
+    audit(request, AuditLog.Action.UPDATE, description=f"activated staff {user.username}")
+    return redirect("admin_portal:staff_list")
+
+
+@require_http_methods(["POST"])
+def staff_deactivate(request, user_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+    user = User.objects.get(id=user_id)
+    user.is_active = False
+    user.save()
+
+    from audit.models import AuditLog
+    from audit.utils import audit
+    audit(request, AuditLog.Action.UPDATE, description=f"deactivated staff {user.username}")
+    return redirect("admin_portal:staff_list")
+
+
+@require_http_methods(["POST"])
+def staff_transfer(request, user_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+    user = User.objects.get(id=user_id)
+    new_facility_id = request.POST.get("facility")
+    if new_facility_id:
+        facility = FacilityModel.objects.get(id=new_facility_id)
+        try:
+            old_code = user.staff_profile.facility.code
+            user.staff_profile.facility = facility
+            user.staff_profile.save()
+            from audit.models import AuditLog
+            from audit.utils import audit
+            audit(request, AuditLog.Action.UPDATE,
+                  description=f"transferred {user.username} from {old_code} to {facility.code}")
+        except Staff.DoesNotExist:
+            pass
+    return redirect("admin_portal:staff_list")
+
+
+@require_http_methods(["POST"])
+def staff_reset_password(request, user_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    User = get_user_model()
+    user = User.objects.get(id=user_id)
+
+    import secrets
+    temp_password = secrets.token_urlsafe(12)
+    user.set_password(temp_password)
+    user.save()
+
+    from audit.models import AuditLog
+    from audit.utils import audit
+    audit(request, AuditLog.Action.UPDATE, description=f"reset password for {user.username}")
+
+    return render(request, "admin_portal/staff_reset_password.html", {
+        "reset_user": user, "temp_password": temp_password,
+    })

@@ -16,6 +16,9 @@ urlpatterns = [
     # Patient portal (self-service, web)
     path("patient/", include("patient_portal.urls")),
 
+    # Admin portal (management UI for clinic admins)
+    path("admin-portal/", include("admin_portal.urls")),
+
     # Staff app
     path("", home, name="home"),
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),

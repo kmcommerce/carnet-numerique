@@ -1,0 +1,27 @@
+from django.urls import path
+from . import views
+
+app_name = "admin_portal"
+
+urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+    path("reports/", views.reports_stub, name="reports"),
+
+    # Staff management
+    path("staff/", views.staff_list, name="staff_list"),
+    path("staff/create/", views.staff_create, name="staff_create"),
+    path("staff/<int:user_id>/edit/", views.staff_edit, name="staff_edit"),
+    path("staff/<int:user_id>/activate/", views.staff_activate, name="staff_activate"),
+    path("staff/<int:user_id>/deactivate/", views.staff_deactivate, name="staff_deactivate"),
+    path("staff/<int:user_id>/transfer/", views.staff_transfer, name="staff_transfer"),
+    path("staff/<int:user_id>/reset-password/", views.staff_reset_password, name="staff_reset_password"),
+
+    # Facility management
+    path("facilities/", views.facility_list, name="facility_list"),
+    path("facilities/create/", views.facility_create, name="facility_create"),
+    path("facilities/<int:facility_id>/edit/", views.facility_edit, name="facility_edit"),
+    path("facilities/<int:facility_id>/approve/", views.facility_approve, name="facility_approve"),
+    path("facilities/<int:facility_id>/deactivate/", views.facility_deactivate, name="facility_deactivate"),
+]

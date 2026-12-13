@@ -1,0 +1,58 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Edit facility — Admin{% endblock %}
+{% block content %}
+
+<h1>Edit {{ facility.name }}</h1>
+
+<form method="post" class="card">
+    {% csrf_token %}
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Name</label>
+            <input type="text" name="name" value="{{ facility.name }}">
+        </div>
+        <div class="field">
+            <label>Code (cannot change)</label>
+            <input type="text" value="{{ facility.code }}" disabled>
+        </div>
+    </div>
+
+    <div class="field">
+        <label>Phone</label>
+        <input type="tel" name="phone" value="{{ facility.phone }}">
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Quartier</label>
+            <input type="text" name="quartier" value="{{ facility.quartier }}">
+        </div>
+        <div class="field">
+            <label>City</label>
+            <input type="text" name="city" value="{{ facility.city }}">
+        </div>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Region</label>
+            <select name="region">
+                {% for code, label in regions %}
+                    <option value="{{ code }}" {% if facility.region == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label>Landmark</label>
+            <input type="text" name="landmark" value="{{ facility.landmark }}">
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a href="/admin-portal/facilities/" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+{% endblock %}

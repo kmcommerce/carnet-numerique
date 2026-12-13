@@ -1,0 +1,70 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Create facility — Admin{% endblock %}
+{% block content %}
+
+<h1>Create facility</h1>
+
+<div class="alert alert-info">
+    <strong>New facilities start as "Pending".</strong> After creating, approve them from the facilities list to enable visit recording.
+</div>
+
+{% if errors %}
+    <div class="alert alert-error">
+        {% for e in errors %}{{ e }}<br>{% endfor %}
+    </div>
+{% endif %}
+
+<form method="post" class="card">
+    {% csrf_token %}
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Name *</label>
+            <input type="text" name="name" required placeholder="e.g., Hôpital de District de Bastos">
+        </div>
+        <div class="field">
+            <label>Code *</label>
+            <input type="text" name="code" required placeholder="e.g., HOP-YDE" style="text-transform: uppercase;">
+            <div class="help">Short unique code (e.g., HOP-YDE, CS-DLA)</div>
+        </div>
+    </div>
+
+    <div class="field">
+        <label>Phone</label>
+        <input type="tel" name="phone" placeholder="222 20 15 30">
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Quartier</label>
+            <input type="text" name="quartier" placeholder="Bastos">
+        </div>
+        <div class="field">
+            <label>City</label>
+            <input type="text" name="city" placeholder="Yaoundé">
+        </div>
+    </div>
+
+    <div class="form-grid-2">
+        <div class="field">
+            <label>Region</label>
+            <select name="region">
+                <option value="">— Select —</option>
+                {% for code, label in regions %}
+                    <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label>Landmark</label>
+            <input type="text" name="landmark" placeholder="e.g., en face de la mairie">
+        </div>
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Create (pending approval)</button>
+        <a href="/admin-portal/facilities/" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+
+{% endblock %}

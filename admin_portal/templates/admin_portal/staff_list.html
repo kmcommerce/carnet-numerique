@@ -1,0 +1,123 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Staff — Admin{% endblock %}
+{% block content %}
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+    <h1 style="margin: 0;">👥 Staff</h1>
+    <a href="/admin-portal/staff/create/" class="btn btn-primary">+ Create staff</a>
+</div>
+
+<form method="get" class="card" style="padding: 16px; margin-bottom: 20px;">
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end;">
+        <div class="field" style="margin: 0;">
+            <label for="region">Region</label>
+            <select name="region" id="region" onchange="this.form.submit()">
+                <option value="">All regions</option>
+                {% for code, label in regions %}
+                    <option value="{{ code }}" {% if selected_region == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field" style="margin: 0;">
+            <label for="facility">Facility</label>
+            <select name="facility" id="facility">
+                <option value="">All facilities</option>
+                {% for f in facilities %}
+                    <option value="{{ f.id }}" {% if selected_facility == f.id|stringformat:"s" %}selected{% endif %}>{{ f.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field" style="margin: 0;">
+            <label for="role">Role</label>
+            <select name="role" id="role">
+                <option value="">All roles</option>
+                {% for code, label in roles %}
+                    <option value="{{ code }}" {% if selected_role == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Apply</button>
+    </div>
+</form>
+
+<div class="card" style="padding: 0; overflow: hidden;">
+    <table class="data-table" style="margin: 0;">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Facility</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Last login</th>
+                <th style="text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in staff_users %}
+                <tr>
+                    <td>
+                        <strong>{{ u.get_full_name|default:u.username }}</strong>
+                        {% if u.email %}<br><span class="muted small">{{ u.email }}</span>{% endif %}
+                    </td>
+                    <td><code>{{ u.username }}</code></td>
+                    <td>
+                        {% if u.staff_profile %}
+                            {{ u.staff_profile.facility.name }}<br>
+                            <span class="muted small">{{ u.staff_profile.facility.get_region_display }}</span>
+                        {% else %}
+                            <span class="muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.staff_profile %}
+                            {{ u.staff_profile.get_role_display }}
+                        {% else %}
+                            <span class="muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                            <span class="badge badge-ok">✓ Active</span>
+                        {% else %}
+                            <span class="badge badge-declined">✕ Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.last_login %}
+                            {{ u.last_login|date:"Y-m-d H:i" }}
+                        {% else %}
+                            <span class="muted">Never</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right; white-space: nowrap;">
+                        <a href="/admin-portal/staff/{{ u.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                        {% if u.is_active %}
+                            <form method="post" action="/admin-portal/staff/{{ u.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ u.username }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--danger);">Deactivate</button>
+                            </form>
+                        {% else %}
+                            <form method="post" action="/admin-portal/staff/{{ u.id }}/activate/" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                            </form>
+                        {% endif %}
+                        <form method="post" action="/admin-portal/staff/{{ u.id }}/reset-password/" style="display: inline;" onsubmit="return confirm('Reset password for {{ u.username }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secondary btn-sm">Reset</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 32px; color: var(--muted);">
+                        No staff found. <a href="/admin-portal/staff/create/">Create the first one</a>.
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

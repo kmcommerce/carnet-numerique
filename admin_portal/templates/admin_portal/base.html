@@ -1,0 +1,104 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Admin — Carnet Numérique{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=8">
+    <style>
+        body { background: #f4f5f7; margin: 0; }
+        .admin-shell {
+            display: flex;
+            min-height: 100vh;
+        }
+        .admin-sidebar {
+            width: 240px;
+            background: linear-gradient(180deg, #1e3a5f 0%, #15293f 100%);
+            color: #fff;
+            padding: 20px 0;
+            flex-shrink: 0;
+        }
+        .admin-sidebar .brand {
+            padding: 0 20px 20px;
+            font-weight: 700;
+            font-size: 18px;
+            color: #fff;
+            text-decoration: none;
+            display: block;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 20px;
+        }
+        .admin-sidebar nav a {
+            display: block;
+            padding: 12px 20px;
+            color: rgba(255,255,255,0.85);
+            text-decoration: none;
+            font-size: 14px;
+            transition: background 0.15s;
+        }
+        .admin-sidebar nav a:hover {
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+        }
+        .admin-sidebar nav a.active {
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            border-left: 3px solid #fff;
+        }
+        .admin-sidebar .sidebar-user {
+            padding: 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            margin-top: 20px;
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+        }
+        .admin-sidebar .sidebar-user a {
+            color: #fff;
+            text-decoration: underline;
+        }
+        .admin-main {
+            flex: 1;
+            padding: 32px 40px;
+            overflow-y: auto;
+        }
+        .admin-main h1 { margin: 0 0 24px; font-size: 28px; }
+        @media (max-width: 768px) {
+            .admin-shell { flex-direction: column; }
+            .admin-sidebar { width: 100%; padding: 12px 0; }
+            .admin-sidebar nav { display: flex; overflow-x: auto; }
+            .admin-sidebar nav a { padding: 10px 16px; white-space: nowrap; }
+            .admin-main { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-shell">
+        <aside class="admin-sidebar">
+            <a href="/admin-portal/" class="brand">⚙️ Carnet Admin</a>
+            <nav>
+                <a href="/admin-portal/" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
+                <a href="/admin-portal/staff/" class="{% if request.resolver_match.url_name == 'staff_list' %}active{% endif %}">👥 Staff</a>
+                <a href="/admin-portal/facilities/" class="{% if request.resolver_match.url_name == 'facility_list' %}active{% endif %}">🏥 Facilities</a>
+                <a href="/admin-portal/reports/">📈 Reports</a>
+                <a href="/admin/" target="_blank">🗄️ Django Admin ↗</a>
+                <a href="/" target="_blank">🏥 Staff Portal ↗</a>
+                <a href="/patient/" target="_blank">👤 Patient Portal ↗</a>
+            </nav>
+            <div class="sidebar-user">
+                Signed in as <strong>{{ user.get_full_name|default:user.username }}</strong><br>
+                <a href="/admin-portal/logout/">Log out</a>
+            </div>
+        </aside>
+
+        <main class="admin-main">
+            {% if messages %}
+                {% for m in messages %}
+                    <div class="message message-{{ m.tags }}">{{ m }}</div>
+                {% endfor %}
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

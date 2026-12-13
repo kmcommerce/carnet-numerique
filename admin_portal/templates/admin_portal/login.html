@@ -1,0 +1,47 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin login — Carnet Numérique</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=8">
+    <style>
+        body {
+            background: linear-gradient(135deg, #1e3a5f 0%, #15293f 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-card" style="width: 380px;">
+        <h1 style="margin-top: 0;">⚙️ Admin Login</h1>
+        <p class="subtitle">Management portal for clinic administrators.</p>
+
+        {% if error %}
+            <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" name="username" id="username" autofocus required>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" name="password" id="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Log in</button>
+        </form>
+
+        <p style="text-align: center; margin-top: 16px;">
+            <a href="/" class="muted small">← Back to staff portal</a>
+        </p>
+    </div>
+</body>
+</html>
