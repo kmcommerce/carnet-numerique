@@ -182,9 +182,10 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000  # 1 year
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-    SECURE_SSL_REDIRECT = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True").lower() in ("1", "true", "yes")
+    _cookies_secure = os.getenv("SECURE_COOKIES", "True").lower() in ("1", "true", "yes")
+    SESSION_COOKIE_SECURE = _cookies_secure
+    CSRF_COOKIE_SECURE = _cookies_secure
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Trust the reverse proxy's X-Forwarded-Proto header (set by Caddy in prod).
