@@ -83,6 +83,20 @@ class Patient(models.Model):
     )
     consent_date = models.DateField(null=True, blank=True)
 
+    # Data sharing consent (separate from medical consent — for anonymized research)
+    data_sharing_consent = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Patient opted in to anonymized data sharing for public health research.",
+    )
+    data_sharing_consent_date = models.DateField(null=True, blank=True)
+    data_sharing_consent_by = models.ForeignKey(
+        "auth.User",
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="patients_consented_data_sharing",
+    )
+
     # Bookkeeping
     is_test_data = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)

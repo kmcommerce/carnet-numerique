@@ -42,9 +42,9 @@ class PatientAdmin(admin.ModelAdmin):
     list_display = (
         "patient_code", "last_name", "first_name",
         "date_of_birth", "sex", "phone", "region",
-        "consent_status", "is_test_data",
+        "consent_status", "data_sharing_consent", "is_test_data",
     )
-    list_filter = ("sex", "region", "is_test_data", "consent_status")
+    list_filter = ("sex", "region", "is_test_data", "consent_status", "data_sharing_consent")
     search_fields = ("patient_code", "national_id", "first_name", "last_name", "phone")
     readonly_fields = ("patient_code", "qr_token", "created_at", "updated_at")
     fieldsets = (
@@ -53,6 +53,9 @@ class PatientAdmin(admin.ModelAdmin):
         ("Demographics", {"fields": ("date_of_birth", "sex", "phone")}),
         ("Address", {"fields": ("quartier", "city", "region", "landmark", "address_notes")}),
         ("Consent", {"fields": ("consent_status", "consent_cannot_reason", "consent_date")}),
+        ("Data sharing (research)", {
+            "fields": ("data_sharing_consent", "data_sharing_consent_date", "data_sharing_consent_by"),
+        }),
         ("Bookkeeping", {"fields": ("is_test_data", "created_at", "updated_at")}),
     )
 

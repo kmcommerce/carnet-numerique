@@ -94,7 +94,7 @@ def patient_detail(request, patient_id):
 @login_required
 def patient_new(request):
     if request.method == "POST":
-        form = PatientForm(request.POST)
+        form = PatientForm(request.POST, request_user=request.user)
         if form.is_valid():
             patient = form.save()
             audit(request, AuditLog.Action.CREATE, patient=patient, description=f"register {patient.patient_code}")
@@ -104,7 +104,7 @@ def patient_new(request):
             )
             return redirect("patient_detail", patient_id=patient.id)
     else:
-        form = PatientForm()
+        form = PatientForm(request_user=request.user)
     return render(request, "patients/new.html", {"form": form})
 
 

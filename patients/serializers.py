@@ -26,6 +26,7 @@ class PatientSerializer(serializers.ModelSerializer):
             "consent_status", "consent_status_display",
             "consent_cannot_reason", "consent_cannot_reason_display",
             "consent_label", "consent_date",
+            "data_sharing_consent", "data_sharing_consent_date",
             "is_test_data", "created_at", "updated_at",
         )
         read_only_fields = (

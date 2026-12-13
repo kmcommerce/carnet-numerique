@@ -115,6 +115,19 @@
         {% if form.consent_cannot_reason.errors %}<div class="error">{{ form.consent_cannot_reason.errors }}</div>{% endif %}
     </div>
 
+    <h2>Data sharing (optional)</h2>
+    <div class="field">
+        <label class="checkbox-inline">
+            {{ form.data_sharing_consent }}
+            <span>
+                Patient consents to anonymized data sharing for public health research.
+                <strong>This is separate from medical consent.</strong>
+                Their name, phone, and identifiers will never be shared.
+            </span>
+        </label>
+        {% if form.data_sharing_consent.errors %}<div class="error">{{ form.data_sharing_consent.errors }}</div>{% endif %}
+    </div>
+
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Register patient</button>
         <a href="/" class="btn btn-secondary">Cancel</a>

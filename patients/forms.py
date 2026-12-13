@@ -14,8 +14,10 @@ class PatientForm(forms.ModelForm):
             "national_id",
             "quartier", "city", "region", "landmark", "address_notes",
             "consent_status", "consent_cannot_reason",
+            "data_sharing_consent",
         )
         widgets = {
+            "data_sharing_consent": forms.CheckboxInput(),
             "first_name": forms.TextInput(attrs={"autofocus": True, "placeholder": "Jean"}),
             "last_name": forms.TextInput(attrs={"placeholder": "Dupont"}),
             "date_of_birth": forms.DateInput(attrs={"type": "date"}),
@@ -30,16 +32,18 @@ class PatientForm(forms.ModelForm):
             "consent_cannot_reason": forms.Select(),
         }
 
+    def __init__(self, *args, request_user=None, **kwargs):
+        self._request_user = request_user
+        super().__init__(*args, **kwargs)
+
     def clean(self):
         cleaned = super().clean()
         status = cleaned.get("consent_status")
         reason = cleaned.get("consent_cannot_reason")
 
-        # consent_date must be set when consent is given
         if status == Patient.ConsentStatus.GIVEN:
-            cleaned["consent_cannot_reason"] = ""  # clear reason if given
+            cleaned["consent_cannot_reason"] = ""
 
-        # consent_cannot_reason is required when pending or declined
         if status in (Patient.ConsentStatus.PENDING, Patient.ConsentStatus.DECLINED):
             if not reason:
                 self.add_error(
@@ -51,8 +55,16 @@ class PatientForm(forms.ModelForm):
 
     def save(self, commit=True):
         patient = super().save(commit=False)
+
         if patient.consent_status == Patient.ConsentStatus.GIVEN and not patient.consent_date:
             patient.consent_date = timezone.now().date()
+
+        # Data sharing consent tracking
+        if patient.data_sharing_consent and not patient.data_sharing_consent_date:
+            patient.data_sharing_consent_date = timezone.now().date()
+            if self._request_user and self._request_user.is_authenticated:
+                patient.data_sharing_consent_by = self._request_user
+
         if commit:
             patient.save()
         return patient
