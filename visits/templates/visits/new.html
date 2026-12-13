@@ -18,6 +18,13 @@
 <form method="post" class="card">
     {% csrf_token %}
 
+    {% if form.facility.errors %}
+        <div class="alert alert-error">
+            <strong>⚠️ Cannot record visit.</strong>
+            {% for error in form.facility.errors %}{{ error }}{% endfor %}
+        </div>
+    {% endif %}
+
     {% if form.non_field_errors or formset.non_form_errors %}
         <div class="alert alert-error">
             {{ form.non_field_errors }}

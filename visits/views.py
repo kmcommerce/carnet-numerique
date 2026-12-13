@@ -70,6 +70,13 @@ class VisitViewSet(viewsets.ModelViewSet):
         patient = get_object_or_404(Patient, pk=data["patient_id"])
         facility = get_object_or_404(Facility, pk=data["facility_id"])
 
+        if not facility.is_active:
+            return Response(
+                {"detail": "This facility is not yet approved for visit recording. "
+                           "Please contact the administrator."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         with transaction.atomic():
             visit = Visit.objects.create(
                 patient=patient,

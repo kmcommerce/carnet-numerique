@@ -27,9 +27,20 @@ class VisitForm(forms.ModelForm):
             now = timezone.localtime(timezone.now())
             self.initial["visit_date"] = now.strftime("%Y-%m-%dT%H:%M")
         if not self.instance.pk and not self.initial.get("facility"):
-            first = Facility.objects.order_by("name").first()
+            first = Facility.objects.filter(is_active=True).order_by("name").first()
             if first:
                 self.initial["facility"] = first.pk
+        # Only allow active facilities in the dropdown
+        self.fields["facility"].queryset = Facility.objects.filter(is_active=True).order_by("name")
+
+    def clean_facility(self):
+        facility = self.cleaned_data.get("facility")
+        if facility and not facility.is_active:
+            raise forms.ValidationError(
+                "This facility is not yet approved for visit recording. "
+                "Please contact the administrator."
+            )
+        return facility
 
 
 class PrescriptionForm(forms.ModelForm):
