@@ -8,6 +8,8 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from facilities.models import Facility, Region
+from visits.models import Visit
+from patients.models import Patient as PatientModel
 from accounts.models import Staff
 from django.contrib.auth import get_user_model
 from django.db.models import Count
@@ -54,20 +56,83 @@ def dashboard(request):
     if resp:
         return resp
 
-    from patients.models import Patient
-    from facilities.models import Facility
-    from visits.models import Visit
+    from datetime import timedelta
+    from django.db.models import Count, Q
     from django.contrib.auth import get_user_model
     User = get_user_model()
 
     today = timezone.now().date()
+    week_ago = today - timedelta(days=7)
+    two_weeks_ago = today - timedelta(days=14)
+    thirty_days_ago = timezone.now() - timedelta(days=30)
+
+    # Totals
+    total_patients = PatientModel.objects.count()
+    total_facilities = FacilityModel.objects.count()
+    total_staff = User.objects.filter(is_staff=True).count()
+
+    # Visits today
+    visits_today = Visit.objects.filter(visit_date__date=today).count()
+
+    # Weekly trend (this week vs last week)
+    visits_this_week = Visit.objects.filter(visit_date__date__gte=week_ago).count()
+    visits_last_week = Visit.objects.filter(
+        visit_date__date__gte=two_weeks_ago,
+        visit_date__date__lt=week_ago,
+    ).count()
+    if visits_last_week > 0:
+        week_change_pct = round(((visits_this_week - visits_last_week) / visits_last_week) * 100)
+    else:
+        week_change_pct = None
+
+    # Top 5 diagnoses (last 30 days)
+    top_diagnoses = list(
+        Visit.objects.filter(
+            visit_date__gte=thirty_days_ago,
+            diagnosis__isnull=False,
+        )
+        .exclude(diagnosis="")
+        .values("diagnosis")
+        .annotate(count=Count("id"))
+        .order_by("-count")[:5]
+    )
+
+    # Recent 10 visits
+    recent_visits = list(
+        Visit.objects.select_related("patient", "facility")
+        .order_by("-visit_date")[:10]
+    )
+
+    # Facilities needing attention
+    pending_facilities = list(
+        FacilityModel.objects.filter(is_active=False).order_by("name")
+    )
+
+    # Data sharing stats
+    data_sharing_consented = PatientModel.objects.filter(data_sharing_consent=True).count()
+    if total_patients > 0:
+        data_sharing_pct = round((data_sharing_consented / total_patients) * 100)
+    else:
+        data_sharing_pct = 0
+
+    # Consent pending
+    consent_pending = PatientModel.objects.exclude(consent_status="given").count()
 
     context = {
-        "total_patients": Patient.objects.count(),
-        "total_facilities": Facility.objects.count(),
-        "total_staff": User.objects.filter(is_staff=True).count(),
-        "visits_today": Visit.objects.filter(visit_date__date=today).count(),
-        "consent_pending": Patient.objects.exclude(consent_status="given").count(),
+        "total_patients": total_patients,
+        "total_facilities": total_facilities,
+        "total_staff": total_staff,
+        "visits_today": visits_today,
+        "visits_this_week": visits_this_week,
+        "visits_last_week": visits_last_week,
+        "week_change_pct": week_change_pct,
+        "top_diagnoses": top_diagnoses,
+        "recent_visits": recent_visits,
+        "pending_facilities": pending_facilities,
+        "pending_facilities_count": len(pending_facilities),
+        "data_sharing_consented": data_sharing_consented,
+        "data_sharing_pct": data_sharing_pct,
+        "consent_pending": consent_pending,
     }
     return render(request, "admin_portal/dashboard.html", context)
 
