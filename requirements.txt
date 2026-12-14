@@ -5,3 +5,4 @@ python-dotenv==1.0.1
 qrcode[pil]==8.0
 djangorestframework-simplejwt==5.3.1
 twilio==9.3.7
+whitenoise==6.7.0
