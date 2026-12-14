@@ -4,42 +4,131 @@
 
 <h1>Dashboard</h1>
 
+<!-- Top stat cards -->
 <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
     <div class="stat-card">
         <div class="label">Total patients</div>
         <div class="value">{{ total_patients }}</div>
-        <div class="note">All records</div>
-    </div>
-    <div class="stat-card">
-        <div class="label">Facilities</div>
-        <div class="value">{{ total_facilities }}</div>
-        <div class="note">Active clinics</div>
+        <div class="note">{{ data_sharing_consented }} opted in to data sharing ({{ data_sharing_pct }}%)</div>
     </div>
     <div class="stat-card">
         <div class="label">Visits today</div>
         <div class="value">{{ visits_today }}</div>
-        <div class="note">Across all clinics</div>
+        <div class="note">{{ visits_this_week }} this week{% if week_change_pct is not None %} ({{ week_change_pct }}% vs last week){% endif %}</div>
+    </div>
+    <div class="stat-card">
+        <div class="label">Facilities</div>
+        <div class="value">{{ total_facilities }}</div>
+        <div class="note">{{ pending_facilities_count }} pending approval</div>
     </div>
     <div class="stat-card {% if consent_pending %}warning{% endif %}">
         <div class="label">Consent pending</div>
         <div class="value">{{ consent_pending }}</div>
-        <div class="note">Needs follow-up</div>
+        <div class="note">{% if consent_pending %}Needs follow-up{% else %}All clear ✓{% endif %}</div>
     </div>
 </div>
 
-<div class="card" style="margin-top: 24px;">
-    <h2>Quick actions</h2>
-    <p style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0;">
-        <a href="/admin/" target="_blank" class="btn btn-primary">Manage data (Django Admin) ↗</a>
-        <a href="/admin-portal/reports/" class="btn btn-secondary">📈 View reports</a>
-        <a href="/" target="_blank" class="btn btn-secondary">Staff portal ↗</a>
-    </p>
+<!-- Facilities needing attention -->
+{% if pending_facilities %}
+<div class="card" style="border-left: 4px solid var(--warning);">
+    <h2>⚠️ Facilities pending approval ({{ pending_facilities_count }})</h2>
+    <p class="muted small">These facilities cannot record visits until approved.</p>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Facility</th>
+                <th>Code</th>
+                <th>Region</th>
+                <th style="text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in pending_facilities %}
+                <tr>
+                    <td><strong>{{ f.name }}</strong></td>
+                    <td><code>{{ f.code }}</code></td>
+                    <td>{{ f.get_region_display }}</td>
+                    <td style="text-align: right;">
+                        <a href="/admin-portal/facilities/{{ f.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
+                        <a href="/admin-portal/facilities/" class="btn btn-primary btn-sm">Review →</a>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<div class="grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <!-- Top diagnoses -->
+    <div class="card">
+        <h2>Top diagnoses (last 30 days)</h2>
+        {% if top_diagnoses %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Diagnosis</th>
+                        <th style="text-align: right;">Cases</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in top_diagnoses %}
+                        <tr>
+                            <td>{{ d.diagnosis }}</td>
+                            <td style="text-align: right;"><strong>{{ d.count }}</strong></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="muted">No diagnoses recorded in the last 30 days.</p>
+        {% endif %}
+    </div>
+
+    <!-- Recent visits -->
+    <div class="card">
+        <h2>Recent visits</h2>
+        {% if recent_visits %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Patient</th>
+                        <th>Facility</th>
+                        <th>Diagnosis</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in recent_visits %}
+                        <tr>
+                            <td>{{ v.visit_date|date:"M j" }}</td>
+                            <td>
+                                <a href="/admin-portal/patients/{{ v.patient.id }}/">
+                                    {{ v.patient.last_name }} {{ v.patient.first_name }}
+                                </a>
+                            </td>
+                            <td>{{ v.facility.code }}</td>
+                            <td>{{ v.diagnosis|default:"—"|truncatechars:30 }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="muted">No visits recorded yet.</p>
+        {% endif %}
+    </div>
 </div>
 
+<!-- Quick actions -->
 <div class="card">
-    <h2>Staff accounts</h2>
-    <p>Total admin staff: <strong>{{ total_staff }}</strong></p>
-    <p class="muted small">Manage staff accounts at <a href="/admin/auth/user/" target="_blank">Django Admin → Users ↗</a></p>
+    <h2>Quick actions</h2>
+    <p style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0;">
+        <a href="/admin-portal/patients/" class="btn btn-primary">👤 View patients</a>
+        <a href="/admin-portal/facilities/create/" class="btn btn-secondary">🏥 Add facility</a>
+        <a href="/admin-portal/staff/create/" class="btn btn-secondary">👥 Add staff</a>
+        <a href="/admin-portal/reports/" class="btn btn-secondary">📈 Reports</a>
+        <a href="/admin/" target="_blank" class="btn btn-secondary">🗄️ Django Admin ↗</a>
+    </p>
 </div>
 
 {% endblock %}
