@@ -191,3 +191,11 @@ def _patient_qr_data_uri(patient):
     buf = BytesIO()
     img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def logout_view(request):
+    """Simple logout — logs out and redirects to login."""
+    from django.contrib.auth import logout as auth_logout
+    from django.shortcuts import redirect
+    auth_logout(request)
+    return redirect("login")

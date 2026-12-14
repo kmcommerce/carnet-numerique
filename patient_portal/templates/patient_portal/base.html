@@ -32,7 +32,7 @@
             <nav>
                 <a href="/patient/">My Record</a>
                 <a href="/patient/qr/">My QR</a>
-                <a href="/patient/logout/">Log out</a>
+                <form method="post" action="/patient/logout/" style="display:inline; margin:0; padding:0;"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">Log out</button></form>
             </nav>
         {% endif %}
     </header>

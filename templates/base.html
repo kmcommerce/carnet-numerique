@@ -18,7 +18,7 @@
                 <span class="user">
                     {{ user.get_full_name|default:user.username }}
                     &middot;
-                    <a href="/logout/">Log out</a>
+                    <form method="post" action="/logout/" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">Log out</button></form>
                 </span>
             </nav>
         {% endif %}

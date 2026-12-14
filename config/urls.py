@@ -9,6 +9,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from config.views import (
     home, patient_card, patient_detail, patient_new,
     patient_record_consent, visit_new,
+    logout_view,
 )
 from analytics import api_views as analytics_api
 
@@ -24,7 +25,7 @@ urlpatterns = [
     # Staff app
     path("", home, name="home"),
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("logout/", logout_view, name="logout"),
     path("patients/new/", patient_new, name="patient_new"),
     path("patients/<int:patient_id>/consent/", patient_record_consent, name="patient_record_consent"),
     path("patients/<int:patient_id>/card/", patient_card, name="patient_card"),
