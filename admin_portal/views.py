@@ -548,3 +548,107 @@ def staff_reset_password(request, user_id):
     return render(request, "admin_portal/staff_reset_password.html", {
         "reset_user": user, "temp_password": temp_password,
     })
+
+
+# ============================================================
+# Admin Patients Management
+# ============================================================
+from patients.models import Patient as PatientModel
+
+
+def admin_patients_list(request):
+    """Admin patient list with search + filters."""
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    q = (request.GET.get("q") or "").strip()
+    region = (request.GET.get("region") or "").strip()
+    consent = (request.GET.get("consent") or "").strip()  # given / pending / declined
+    data_sharing = (request.GET.get("data_sharing") or "").strip()  # yes / no
+    facility_id = (request.GET.get("facility") or "").strip()
+
+    qs = PatientModel.objects.all().order_by("-created_at")
+
+    # Search
+    if q:
+        from django.db.models import Q
+        phone_digits = "".join(ch for ch in q if ch.isdigit())
+        if phone_digits.startswith("237") and len(phone_digits) > 3:
+            phone_digits = phone_digits[3:]
+        if phone_digits.startswith("0") and len(phone_digits) > 1:
+            phone_digits = phone_digits[1:]
+
+        query = (
+            Q(patient_code__istartswith=q)
+            | Q(national_id__iexact=q)
+            | Q(first_name__istartswith=q)
+            | Q(last_name__istartswith=q)
+        )
+        if phone_digits:
+            query |= Q(phone__icontains=phone_digits)
+        qs = qs.filter(query)
+
+    # Filters
+    if region:
+        qs = qs.filter(region=region)
+    if consent:
+        qs = qs.filter(consent_status=consent)
+    if data_sharing == "yes":
+        qs = qs.filter(data_sharing_consent=True)
+    elif data_sharing == "no":
+        qs = qs.filter(data_sharing_consent=False)
+    if facility_id:
+        qs = qs.filter(visits__facility_id=facility_id).distinct()
+
+    context = {
+        "patients": qs[:200],  # cap at 200 for pilot
+        "total_count": qs.count(),
+        "q": q,
+        "regions": Region.choices,
+        "consent_choices": [
+            ("given", "Given"),
+            ("pending", "Pending"),
+            ("declined", "Declined"),
+        ],
+        "facilities": FacilityModel.objects.order_by("name"),
+        "selected_region": region,
+        "selected_consent": consent,
+        "selected_data_sharing": data_sharing,
+        "selected_facility": facility_id,
+    }
+    return render(request, "admin_portal/patients_list.html", context)
+
+
+def admin_patient_detail(request, patient_id):
+    """Admin view of a patient record — full PII, consent history, all visits."""
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    from django.shortcuts import get_object_or_404
+    from prescriptions.models import Prescription
+
+    patient = get_object_or_404(PatientModel, pk=patient_id)
+
+    visits = patient.visits.select_related("facility", "staff").prefetch_related(
+        "prescriptions", "lab_results"
+    ).order_by("-visit_date")[:30]
+
+    prescriptions = (
+        Prescription.objects
+        .filter(visit__patient=patient)
+        .select_related("visit")
+        .order_by("-visit__visit_date", "-created_at")[:30]
+    )
+
+    vaccinations = patient.vaccinations.order_by("-date_given")[:20]
+
+    context = {
+        "patient": patient,
+        "visits": visits,
+        "prescriptions": prescriptions,
+        "vaccinations": vaccinations,
+        "has_portal_password": bool(patient.portal_password_hash),
+    }
+    return render(request, "admin_portal/patient_detail.html", context)

@@ -244,6 +244,7 @@
             <nav>
                 <a href="/admin-portal/" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
                 <a href="/admin-portal/staff/" class="{% if request.resolver_match.url_name == 'staff_list' %}active{% endif %}">👥 Staff</a>
+                <a href="/admin-portal/patients/" class="{% if request.resolver_match.url_name == 'admin_patients_list' %}active{% endif %}">👤 Patients</a>
                 <a href="/admin-portal/facilities/" class="{% if request.resolver_match.url_name == 'facility_list' %}active{% endif %}">🏥 Facilities</a>
                 <a href="/admin-portal/reports/">📈 Reports</a>
                 <a href="/admin/" target="_blank">🗄️ Django Admin ↗</a>

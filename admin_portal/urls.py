@@ -24,6 +24,10 @@ urlpatterns = [
     path("facilities/<int:facility_id>/approve/", views.facility_approve, name="facility_approve"),
     path("facilities/<int:facility_id>/deactivate/", views.facility_deactivate, name="facility_deactivate"),
 
+    # Patients
+    path("patients/", views.admin_patients_list, name="admin_patients_list"),
+    path("patients/<int:patient_id>/", views.admin_patient_detail, name="admin_patient_detail"),
+
     # Reports
     path("reports/", views.reports_page, name="reports"),
     path("reports/<str:slug>/download/", views.download_report_csv, name="report_download"),
