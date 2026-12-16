@@ -8,7 +8,7 @@ class Staff(models.Model):
     class Role(models.TextChoices):
         NURSE = "nurse", "Nurse / Receptionist"
         DOCTOR = "doctor", "Doctor"
-        ADMIN = "admin", "Facility Admin"
+        MANAGER = "manager", "Facility Manager"
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
