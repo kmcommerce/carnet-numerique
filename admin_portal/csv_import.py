@@ -1,0 +1,157 @@
+"""
+CSV import helpers for bulk staff creation.
+
+Only managers get is_staff=True (can access admin portal).
+"""
+import csv
+import io
+import secrets
+
+from django.contrib.auth import get_user_model
+from accounts.models import Staff
+from facilities.models import Facility
+
+
+REQUIRED_COLUMNS = ["username", "first_name", "last_name", "facility_code", "role"]
+VALID_ROLES = {choice[0] for choice in Staff.Role.choices}
+
+
+def parse_csv(file):
+    """Parse an uploaded CSV file. Returns (rows, errors)."""
+    errors = []
+    rows = []
+
+    try:
+        content = file.read().decode("utf-8-sig")
+    except Exception as e:
+        errors.append(f"Could not read file: {e}")
+        return rows, errors
+
+    reader = csv.DictReader(io.StringIO(content))
+
+    if reader.fieldnames is None:
+        errors.append("CSV has no header row.")
+        return rows, errors
+
+    headers = [h.strip() for h in reader.fieldnames]
+    missing = [c for c in REQUIRED_COLUMNS if c not in headers]
+    if missing:
+        errors.append(f"Missing required columns: {', '.join(missing)}")
+        return rows, errors
+
+    for i, raw_row in enumerate(reader, start=2):
+        row = {k.strip(): (v or "").strip() for k, v in raw_row.items() if k is not None}
+        row["_row_number"] = i
+        rows.append(row)
+
+    return rows, errors
+
+
+def validate_row(row, existing_usernames, facility_map):
+    """Validate a single row. Returns list of error strings."""
+    errors = []
+
+    if not row.get("username"):
+        errors.append("username is required")
+    elif row["username"] in existing_usernames:
+        errors.append(f"username '{row['username']}' already exists")
+
+    if not row.get("first_name"):
+        errors.append("first_name is required")
+    if not row.get("last_name"):
+        errors.append("last_name is required")
+
+    fac_code = row.get("facility_code", "")
+    if not fac_code:
+        errors.append("facility_code is required")
+    elif fac_code not in facility_map:
+        errors.append(f"facility_code '{fac_code}' not found")
+    elif not facility_map[fac_code].is_active:
+        errors.append(f"facility_code '{fac_code}' is not active")
+
+    role = row.get("role", "")
+    if not role:
+        errors.append("role is required")
+    elif role not in VALID_ROLES:
+        errors.append(f"role '{role}' invalid — must be one of: {', '.join(sorted(VALID_ROLES))}")
+
+    email = row.get("email", "")
+    if email and "@" not in email:
+        errors.append(f"email '{email}' looks invalid")
+
+    return errors
+
+
+def create_staff_from_rows(rows):
+    """Create staff for all valid rows. Only managers get is_staff=True."""
+    User = get_user_model()
+
+    existing_usernames = set(User.objects.values_list("username", flat=True))
+    facility_map = {f.code: f for f in Facility.objects.all()}
+
+    created = []
+    skipped = []
+
+    for row in rows:
+        errors = validate_row(row, existing_usernames, facility_map)
+
+        if errors:
+            skipped.append({
+                "row_number": row.get("_row_number"),
+                "username": row.get("username", ""),
+                "errors": errors,
+            })
+            continue
+
+        temp_password = secrets.token_urlsafe(12)
+        is_manager = (row["role"] == "manager")
+
+        user = User.objects.create_user(
+            username=row["username"],
+            email=row.get("email", ""),
+            password=temp_password,
+            first_name=row["first_name"],
+            last_name=row["last_name"],
+            is_staff=is_manager,
+            is_active=True,
+        )
+
+        facility = facility_map[row["facility_code"]]
+        Staff.objects.create(
+            user=user,
+            full_name=f"{row['first_name']} {row['last_name']}",
+            facility=facility,
+            role=row["role"],
+        )
+
+        existing_usernames.add(row["username"])
+
+        created.append({
+            "row_number": row.get("_row_number"),
+            "username": row["username"],
+            "full_name": f"{row['first_name']} {row['last_name']}",
+            "facility_code": row["facility_code"],
+            "role": row["role"],
+            "temp_password": temp_password,
+            "is_staff": is_manager,
+        })
+
+    return created, skipped
+
+
+def to_results_csv(created):
+    """Convert created staff list to CSV string."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["row", "username", "full_name", "facility_code", "role", "temp_password", "can_access_admin"])
+    for c in created:
+        writer.writerow([
+            c.get("row_number", ""),
+            c["username"],
+            c["full_name"],
+            c["facility_code"],
+            c["role"],
+            c["temp_password"],
+            "yes" if c.get("is_staff") else "no",
+        ])
+    return output.getvalue()

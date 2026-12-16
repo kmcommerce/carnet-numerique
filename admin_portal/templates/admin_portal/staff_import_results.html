@@ -1,0 +1,78 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Import complete — Admin{% endblock %}
+{% block content %}
+
+<h1>✅ Import complete</h1>
+
+<div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 24px;">
+    <div class="stat-card">
+        <div class="label">Staff created</div>
+        <div class="value">{{ created|length }}</div>
+        <div class="note">New accounts</div>
+    </div>
+    <div class="stat-card {% if skipped %}warning{% endif %}">
+        <div class="label">Skipped</div>
+        <div class="value">{{ skipped|length }}</div>
+        <div class="note">Had errors</div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Download results</h2>
+    <p>Each created staff member has a temporary password. Download the CSV to distribute them.</p>
+    <p>
+        <a href="/admin-portal/staff/import/download/?data={{ results_csv_b64 }}" class="btn btn-primary">
+            ⬇ Download results CSV
+        </a>
+    </p>
+</div>
+
+{% if skipped %}
+    <div class="card">
+        <h2>⚠ Skipped rows</h2>
+        <table class="data-table">
+            <thead>
+                <tr><th>Row</th><th>Username</th><th>Errors</th></tr>
+            </thead>
+            <tbody>
+                {% for s in skipped %}
+                    <tr>
+                        <td>{{ s.row_number }}</td>
+                        <td><code>{{ s.username|default:"(empty)" }}</code></td>
+                        <td>
+                            <ul style="margin: 0; padding-left: 16px; font-size: 13px;">
+                                {% for e in s.errors %}<li>{{ e }}</li>{% endfor %}
+                            </ul>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endif %}
+
+<div class="card">
+    <h2>Created staff</h2>
+    <table class="data-table">
+        <thead>
+            <tr><th>Username</th><th>Name</th><th>Facility</th><th>Role</th><th>Temp Password</th></tr>
+        </thead>
+        <tbody>
+            {% for c in created %}
+                <tr>
+                    <td><code>{{ c.username }}</code></td>
+                    <td>{{ c.full_name }}</td>
+                    <td>{{ c.facility_code }}</td>
+                    <td>{{ c.role }}</td>
+                    <td><code>{{ c.temp_password }}</code></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<p>
+    <a href="/admin-portal/staff/" class="btn btn-primary">← Back to staff list</a>
+</p>
+
+{% endblock %}

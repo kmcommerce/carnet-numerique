@@ -1,0 +1,58 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Preview import — Admin{% endblock %}
+{% block content %}
+<h1>📋 Preview — {{ rows|length }} row{{ rows|length|pluralize }}</h1>
+
+<div style="margin-bottom: 20px;">
+    {% if valid_count %}<span class="badge badge-ok">✓ {{ valid_count }} valid</span>{% endif %}
+    {% if error_count %}<span class="badge badge-warning">⚠ {{ error_count }} with errors</span>{% endif %}
+</div>
+
+<div class="card" style="padding: 0; overflow: hidden;">
+    <table class="data-table" style="margin: 0;">
+        <thead>
+            <tr><th>Row</th><th>Username</th><th>Name</th><th>Facility</th><th>Role</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+                <tr>
+                    <td>{{ r.row_number }}</td>
+                    <td><code>{{ r.username }}</code></td>
+                    <td>{{ r.first_name }} {{ r.last_name }}</td>
+                    <td>{{ r.facility_code }}</td>
+                    <td>{{ r.role }}</td>
+                    <td>
+                        {% if r.errors %}
+                            <span class="badge badge-declined">✕ Invalid</span>
+                            <ul style="margin: 4px 0 0 16px; padding: 0; font-size: 12px; color: var(--danger);">
+                                {% for e in r.errors %}<li>{{ e }}</li>{% endfor %}
+                            </ul>
+                        {% else %}
+                            <span class="badge badge-ok">✓ Valid</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if valid_count %}
+    <div class="card">
+        <h2>Confirm import</h2>
+        <p>{{ valid_count }} staff will be created with temporary passwords.</p>
+        <form method="post" action="/admin-portal/staff/import/confirm/">
+            {% csrf_token %}
+            <input type="hidden" name="rows_json" value="{{ rows_json }}">
+            <button type="submit" class="btn btn-primary">✓ Import {{ valid_count }} staff</button>
+            <a href="/admin-portal/staff/import/" class="btn btn-secondary">Cancel</a>
+        </form>
+    </div>
+{% else %}
+    <div class="card">
+        <p class="muted">No valid rows to import. Fix the errors and re-upload.</p>
+        <p><a href="/admin-portal/staff/import/" class="btn btn-primary">← Upload new file</a></p>
+    </div>
+{% endif %}
+
+{% endblock %}

@@ -11,6 +11,9 @@ urlpatterns = [
     # Staff management
     path("staff/", views.staff_list, name="staff_list"),
     path("staff/create/", views.staff_create, name="staff_create"),
+    path("staff/import/", views.staff_import, name="staff_import"),
+    path("staff/import/confirm/", views.staff_import_confirm, name="staff_import_confirm"),
+    path("staff/import/download/", views.staff_import_download, name="staff_import_download"),
     path("staff/<int:user_id>/edit/", views.staff_edit, name="staff_edit"),
     path("staff/<int:user_id>/activate/", views.staff_activate, name="staff_activate"),
     path("staff/<int:user_id>/deactivate/", views.staff_deactivate, name="staff_deactivate"),

@@ -16,12 +16,34 @@ from django.db.models import Count
 
 
 def _require_admin(request):
-    """Return redirect if not logged in as staff, else None."""
+    """
+    Return redirect if not authorized, else None.
+
+    Access requires:
+    - Superuser, OR
+    - is_staff=True AND staff_profile.role == "manager"
+    """
     if not request.user.is_authenticated:
         return redirect("admin_portal:login")
+
+    if request.user.is_superuser:
+        return None
+
     if not request.user.is_staff:
         messages.error(request, "You don't have admin access.")
         return redirect("/")
+
+    # Check manager role
+    try:
+        staff_profile = request.user.staff_profile
+        if staff_profile.role != "manager":
+            messages.error(request, "Admin portal access requires Manager role.")
+            return redirect("/")
+    except Exception:
+        # No staff profile — check if superuser (already checked) or deny
+        messages.error(request, "Admin portal access requires Manager role.")
+        return redirect("/")
+
     return None
 
 
@@ -717,3 +739,183 @@ def admin_patient_detail(request, patient_id):
         "has_portal_password": bool(patient.portal_password_hash),
     }
     return render(request, "admin_portal/patient_detail.html", context)
+
+
+# ============================================================
+# Bulk Staff CSV Import
+# ============================================================
+import json as _json
+
+
+def staff_import(request):
+    """Upload CSV file and show preview."""
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    from .csv_import import parse_csv, validate_row
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+
+    errors = []
+
+    if request.method == "POST":
+        csv_file = request.FILES.get("csv_file")
+        if not csv_file:
+            errors.append("Please select a CSV file to upload.")
+        else:
+            raw_rows, parse_errors = parse_csv(csv_file)
+            errors.extend(parse_errors)
+
+            if not errors:
+                existing_usernames = set(User.objects.values_list("username", flat=True))
+                facility_map = {f.code: f for f in FacilityModel.objects.all()}
+
+                preview_rows = []
+                for raw_row in raw_rows:
+                    row_errors = validate_row(raw_row, existing_usernames, facility_map)
+                    preview_rows.append({
+                        "row_number": raw_row.get("_row_number"),
+                        "username": raw_row.get("username", ""),
+                        "first_name": raw_row.get("first_name", ""),
+                        "last_name": raw_row.get("last_name", ""),
+                        "email": raw_row.get("email", ""),
+                        "facility_code": raw_row.get("facility_code", ""),
+                        "role": raw_row.get("role", ""),
+                        "errors": row_errors,
+                    })
+
+                valid_count = sum(1 for r in preview_rows if not r["errors"])
+                error_count = len(preview_rows) - valid_count
+
+                # Encode valid rows as JSON for the confirm step
+                rows_json = _json.dumps(preview_rows)
+
+                return render(request, "admin_portal/staff_import_preview.html", {
+                    "rows": preview_rows,
+                    "valid_count": valid_count,
+                    "error_count": error_count,
+                    "rows_json": rows_json,
+                })
+
+    return render(request, "admin_portal/staff_import.html", {
+        "errors": errors,
+    })
+
+
+def staff_import_confirm(request):
+    """Handle confirmed import — creates staff from JSON rows."""
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    if request.method != "POST":
+        from django.shortcuts import redirect
+        return redirect("admin_portal:staff_import")
+
+    rows_json = request.POST.get("rows_json", "")
+    if not rows_json:
+        from django.shortcuts import redirect
+        return redirect("admin_portal:staff_import")
+
+    try:
+        rows = _json.loads(rows_json)
+    except Exception:
+        from django.shortcuts import redirect
+        return redirect("admin_portal:staff_import")
+
+    created, skipped = _do_import_from_rows(rows)
+
+    from .csv_import import to_results_csv
+    import base64 as _b64
+    results_csv = to_results_csv(created)
+    results_csv_b64 = _b64.b64encode(results_csv.encode()).decode()
+
+    from audit.models import AuditLog
+    from audit.utils import audit
+    audit(request, AuditLog.Action.CREATE,
+          description=f"bulk staff import: {len(created)} created, {len(skipped)} skipped")
+
+    return render(request, "admin_portal/staff_import_results.html", {
+        "created": created,
+        "skipped": skipped,
+        "results_csv_b64": results_csv_b64,
+    })
+
+
+def staff_import_download(request):
+    """Download results CSV."""
+    resp = _require_admin(request)
+    if resp:
+        return resp
+
+    import base64 as _b64
+    from django.http import HttpResponse
+
+    data_b64 = request.GET.get("data", "")
+    try:
+        csv_content = _b64.b64decode(data_b64).decode()
+    except Exception:
+        csv_content = "Error decoding CSV"
+
+    response = HttpResponse(csv_content, content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="staff_import_results.csv"'
+    return response
+
+
+def _do_import_from_rows(rows):
+    """Create staff from validated rows. Returns (created, skipped)."""
+    import secrets
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+
+    created = []
+    skipped = []
+
+    for row in rows:
+        if row.get("errors"):
+            skipped.append({
+                "row_number": row.get("row_number"),
+                "username": row.get("username", ""),
+                "errors": row["errors"],
+            })
+            continue
+
+        temp_password = secrets.token_urlsafe(12)
+        is_manager = (row["role"] == "manager")
+
+        try:
+            user = User.objects.create_user(
+                username=row["username"],
+                email=row.get("email", ""),
+                password=temp_password,
+                first_name=row["first_name"],
+                last_name=row["last_name"],
+                is_staff=is_manager,
+                is_active=True,
+            )
+
+            facility = FacilityModel.objects.get(code=row["facility_code"])
+            Staff.objects.create(
+                user=user,
+                full_name=f"{row['first_name']} {row['last_name']}",
+                facility=facility,
+                role=row["role"],
+            )
+
+            created.append({
+                "row_number": row.get("row_number"),
+                "username": row["username"],
+                "full_name": f"{row['first_name']} {row['last_name']}",
+                "facility_code": row["facility_code"],
+                "role": row["role"],
+                "temp_password": temp_password,
+            })
+        except Exception as e:
+            skipped.append({
+                "row_number": row.get("row_number"),
+                "username": row.get("username", ""),
+                "errors": [str(e)],
+            })
+
+    return created, skipped
