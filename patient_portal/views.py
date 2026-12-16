@@ -327,3 +327,8 @@ def reset_password_view(request):
         "patient": patient,
         "error": error,
     })
+
+
+def about_view(request):
+    """About Us page for patient portal."""
+    return render(request, "patient_portal/about.html")

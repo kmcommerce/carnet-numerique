@@ -919,3 +919,8 @@ def _do_import_from_rows(rows):
             })
 
     return created, skipped
+
+
+def about_view(request):
+    """About page for admin portal."""
+    return render(request, "admin_portal/about.html")
