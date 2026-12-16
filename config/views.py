@@ -199,3 +199,48 @@ def logout_view(request):
     from django.shortcuts import redirect
     auth_logout(request)
     return redirect("login")
+
+
+def about_view(request):
+    """Public About Us page."""
+    return render(request, "about.html")
+
+
+def contact_view(request):
+    """Public Contact Us page + form submission."""
+    from django.core.mail import send_mail
+    from django.contrib import messages as msg
+    from django.conf import settings
+    from contact.models import ContactMessage
+
+    if request.method == "POST":
+        if request.POST.get("website"):
+            return redirect("contact")
+
+        name = (request.POST.get("name") or "").strip()
+        email = (request.POST.get("email") or "").strip()
+        subject = (request.POST.get("subject") or "").strip()
+        message = (request.POST.get("message") or "").strip()
+
+        if name and email and subject and message:
+            ContactMessage.objects.create(
+                name=name,
+                email=email,
+                subject=subject,
+                message=message,
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+
+            recipients = ["cameroondata@gmail.com", "ariane_chafeh_cm@carnetnumerique.com"]
+            send_mail(
+                subject=f"[Contact] {subject}",
+                message=f"From: {name} <{email}>\n\n{message}",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=recipients,
+                fail_silently=True,
+            )
+
+            msg.success(request, "Thank you — your message has been sent. We'll reply within 48 hours.")
+            return redirect("contact")
+
+    return render(request, "contact.html")

@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "patient_portal",
     "admin_portal",
     "analytics",
+    "contact",
 ]
 
 MIDDLEWARE = [

@@ -10,6 +10,7 @@ from config.views import (
     home, patient_card, patient_detail, patient_new,
     patient_record_consent, visit_new,
     logout_view,
+    about_view, contact_view,
 )
 from analytics import api_views as analytics_api
 
@@ -24,6 +25,8 @@ urlpatterns = [
 
     # Staff app
     path("", home, name="home"),
+    path("about/", about_view, name="about"),
+    path("contact/", contact_view, name="contact"),
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
     path("logout/", logout_view, name="logout"),
     path("patients/new/", patient_new, name="patient_new"),

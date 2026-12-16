@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Contact — Carnet Numérique{% endblock %}
+{% block content %}
+
+<div class="hero">
+    <h1>Contact Us</h1>
+    <p class="subtitle">We'd love to hear from you.</p>
+</div>
+
+{% if messages %}
+    {% for m in messages %}
+        <div class="alert alert-{{ m.tags }}">{{ m }}</div>
+    {% endfor %}
+{% endif %}
+
+<div class="card">
+    <h2>Send us a message</h2>
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-grid-2">
+            <div class="field">
+                <label for="name">Your name</label>
+                <input type="text" name="name" id="name" required>
+            </div>
+            <div class="field">
+                <label for="email">Your email</label>
+                <input type="email" name="email" id="email" required>
+            </div>
+        </div>
+        <div class="field">
+            <label for="subject">Subject</label>
+            <input type="text" name="subject" id="subject" required>
+        </div>
+        <div class="field">
+            <label for="message">Message</label>
+            <textarea name="message" id="message" rows="6" required></textarea>
+        </div>
+        <div style="position: absolute; left: -9999px; opacity: 0;" aria-hidden="true">
+            <label for="website">Leave this empty</label>
+            <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Send message</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Other ways to reach us</h2>
+    <dl class="kv">
+        <dt>Email</dt>
+        <dd><a href="mailto:cameroondata@gmail.com">cameroondata@gmail.com</a></dd>
+        <dt>Phone</dt>
+        <dd><a href="tel:+237671483930">+237 671 48 39 30</a></dd>
+        <dt>Location</dt>
+        <dd>Based in Cameroon</dd>
+    </dl>
+    <p class="muted small">We aim to respond within 48 hours.</p>
+</div>
+
+{% endblock %}
