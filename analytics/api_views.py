@@ -1,5 +1,5 @@
 """
-Reports API — CSV download endpoints for superusers.
+Reports API — CSV download endpoints for managers, advisors, and superusers.
 
 Every download is audit-logged.
 """
@@ -19,10 +19,14 @@ from .csv_export import to_csv_response
 
 
 def _require_superuser(request):
-    """Return 403 Response if not superuser, else None."""
-    if not request.user.is_superuser:
+    """Return 403 Response unless superuser, manager, or advisor."""
+    staff_profile = getattr(request.user, "staff_profile", None)
+    if not (
+        request.user.is_superuser
+        or (staff_profile and staff_profile.role in ("manager", "advisor"))
+    ):
         return Response(
-            {"detail": "Reports are restricted to superusers."},
+            {"detail": "Reports are restricted to managers, advisors, and superusers."},
             status=status.HTTP_403_FORBIDDEN,
         )
     return None
