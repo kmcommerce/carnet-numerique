@@ -31,7 +31,7 @@ class ReportsTests(TestCase):
             code="TEST-RPT",
             region=Region.LITTORAL,
             is_active=True,
-            is_test_data=True,
+            is_test_data=False,
         )
 
         # Consented patient
@@ -44,7 +44,7 @@ class ReportsTests(TestCase):
             region=Region.LITTORAL,
             consent_status="given",
             data_sharing_consent=True,
-            is_test_data=True,
+            is_test_data=False,
         )
 
         # NOT consented patient
@@ -57,7 +57,7 @@ class ReportsTests(TestCase):
             region=Region.CENTRE,
             consent_status="given",
             data_sharing_consent=False,
-            is_test_data=True,
+            is_test_data=False,
         )
 
         # Visit for consented patient
@@ -66,14 +66,14 @@ class ReportsTests(TestCase):
             facility=self.facility,
             visit_date=datetime(2026, 12, 15, 10, 0),
             diagnosis="Paludisme simple",
-            is_test_data=True,
+            is_test_data=False,
         )
         Visit.objects.create(
             patient=self.consented,
             facility=self.facility,
             visit_date=datetime(2026, 12, 20, 10, 0),
             diagnosis="Paludisme simple",
-            is_test_data=True,
+            is_test_data=False,
         )
 
         # Visit for NOT consented patient (should NOT appear in reports)
@@ -82,7 +82,7 @@ class ReportsTests(TestCase):
             facility=self.facility,
             visit_date=datetime(2026, 12, 18, 10, 0),
             diagnosis="Typhoide",
-            is_test_data=True,
+            is_test_data=False,
         )
 
         # Vaccination for consented patient
@@ -90,7 +90,7 @@ class ReportsTests(TestCase):
             patient=self.consented,
             vaccine_name="Tetanos",
             date_given=date(2026, 6, 1),
-            is_test_data=True,
+            is_test_data=False,
         )
 
     def test_regional_summary_only_includes_consented(self):
@@ -121,6 +121,40 @@ class ReportsTests(TestCase):
         # No prescriptions in setup — should return empty list, not crash
         rows = prescription_patterns()
         self.assertEqual(rows, [])
+
+
+    def test_reports_exclude_test_data(self):
+        """Test data (is_test_data=True) must not appear in any report."""
+        # Create an extra consented patient + data, all flagged as test data
+        test_patient = Patient.objects.create(
+            first_name="TestData",
+            last_name="Patient",
+            phone="677999999",
+            date_of_birth=date(1995, 1, 1),
+            sex="F",
+            region=Region.CENTRE,
+            consent_status="given",
+            data_sharing_consent=True,
+            is_test_data=True,
+        )
+        Visit.objects.create(
+            patient=test_patient,
+            facility=self.facility,
+            visit_date=datetime(2026, 12, 15, 10, 0),
+            diagnosis="TEST-DIAGNOSIS",
+            is_test_data=True,
+        )
+        Vaccination.objects.create(
+            patient=test_patient,
+            vaccine_name="TEST-VACCINE",
+            date_given=date(2026, 6, 1),
+            is_test_data=True,
+        )
+
+        # None of the reports should include the test rows
+        self.assertNotIn("TEST-DIAGNOSIS", [r["diagnosis"] for r in regional_summary()])
+        self.assertNotIn("TEST-DIAGNOSIS", [r["diagnosis"] for r in diagnosis_trends()])
+        self.assertNotIn("TEST-VACCINE", [r["vaccine_name"] for r in vaccination_coverage()])
 
     def test_empty_db_doesnt_crash(self):
         # Delete all patients (cascades to visits, vaccinations)
