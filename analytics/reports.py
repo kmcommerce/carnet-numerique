@@ -135,7 +135,7 @@ def diagnosis_trends(start_date=None, end_date=None):
     return rows
 
 
-def vaccination_coverage():
+def vaccination_coverage(start_date=None, end_date=None):
     """
     Vaccination counts by vaccine + age group (from current age).
 
@@ -147,6 +147,11 @@ def vaccination_coverage():
         patient__in=patients,
         patient__data_sharing_consent=True,
     ).select_related("patient")
+
+    if start_date:
+        vaccinations = vaccinations.filter(date_given__date__gte=start_date)
+    if end_date:
+        vaccinations = vaccinations.filter(date_given__date__lte=end_date)
 
     counts = defaultdict(int)
     patient_sets = defaultdict(set)
@@ -241,7 +246,7 @@ REPORT_REGISTRY = {
         "name": "Vaccination coverage",
         "description": "Vaccination counts by vaccine + age group",
         "function": vaccination_coverage,
-        "supports_date_filter": False,
+        "supports_date_filter": True,
     },
     "prescription_patterns": {
         "name": "Prescription patterns",
