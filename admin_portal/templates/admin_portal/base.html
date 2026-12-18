@@ -258,6 +258,11 @@
         </aside>
 
         <main class="admin-main">
+            {% if user.user_profile.test_mode %}
+                <div style="background: #fdf3d8; color: #8a5a00; padding: 12px 16px; text-align: center; font-weight: 600; border-bottom: 2px solid #f0d896; margin-bottom: 20px; border-radius: 6px;">
+                    ⚠️ TEST MODE — All your changes are marked as temporary test data. Admin can review and clean up.
+                </div>
+            {% endif %}
             {% if messages %}
                 {% for m in messages %}
                     <div class="message message-{{ m.tags }}">{{ m }}</div>

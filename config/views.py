@@ -15,6 +15,17 @@ from visits.forms import PrescriptionFormSet, VisitForm
 from visits.models import Visit
 
 
+def _is_in_test_mode(request):
+    """Return True if the current user is in test mode."""
+    if not request.user.is_authenticated:
+        return False
+    try:
+        return request.user.user_profile.test_mode
+    except Exception:
+        return False
+
+
+
 @login_required
 def home(request):
     q = (request.GET.get("q") or "").strip()
@@ -97,6 +108,9 @@ def patient_new(request):
         form = PatientForm(request.POST, request_user=request.user)
         if form.is_valid():
             patient = form.save()
+            if _is_in_test_mode(request):
+                patient.is_test_data = True
+                patient.save(update_fields=["is_test_data"])
             audit(request, AuditLog.Action.CREATE, patient=patient, description=f"register {patient.patient_code}")
             messages.success(
                 request,
@@ -124,7 +138,7 @@ def visit_new(request):
                 visit = form.save(commit=False)
                 visit.patient = patient
                 visit.staff = request.user
-                visit.is_test_data = patient.is_test_data
+                visit.is_test_data = patient.is_test_data or _is_in_test_mode(request)
                 visit.save()
                 formset.instance = visit
                 formset.save()

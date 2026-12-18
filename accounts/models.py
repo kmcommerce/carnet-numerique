@@ -9,6 +9,7 @@ class Staff(models.Model):
         NURSE = "nurse", "Nurse / Receptionist"
         DOCTOR = "doctor", "Doctor"
         MANAGER = "manager", "Facility Manager"
+        ADVISOR = "advisor", "IT Consultant (test mode)"
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -41,3 +42,20 @@ class Staff(models.Model):
 
     def __str__(self):
         return f"{self.full_name} — {self.get_role_display()} @ {self.facility.code}"
+
+
+class UserProfile(models.Model):
+    """Extra profile data on any User — including superusers."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="user_profile",
+    )
+    test_mode = models.BooleanField(
+        default=False,
+        help_text="If True, all actions are marked as test data and shown with a banner.",
+    )
+
+    def __str__(self):
+        return f"Profile: {self.user.username} — test_mode={self.test_mode}"

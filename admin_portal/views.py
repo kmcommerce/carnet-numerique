@@ -21,7 +21,7 @@ def _require_admin(request):
 
     Access requires:
     - Superuser, OR
-    - is_staff=True AND staff_profile.role == "manager"
+    - is_staff=True AND staff_profile.role in ("manager", "advisor")
     """
     if not request.user.is_authenticated:
         return redirect("admin_portal:login")
@@ -36,12 +36,12 @@ def _require_admin(request):
     # Check manager role
     try:
         staff_profile = request.user.staff_profile
-        if staff_profile.role != "manager":
-            messages.error(request, "Admin portal access requires Manager role.")
+        if staff_profile.role not in ("manager", "advisor"):
+            messages.error(request, "Admin portal access requires Manager or Advisor role.")
             return redirect("/")
     except Exception:
         # No staff profile — check if superuser (already checked) or deny
-        messages.error(request, "Admin portal access requires Manager role.")
+        messages.error(request, "Admin portal access requires Manager or Advisor role.")
         return redirect("/")
 
     return None
@@ -321,7 +321,8 @@ def facility_create(request):
                 "regions": Region.choices,
             })
 
-        f = Facility.objects.create(
+        is_test = _is_in_test_mode(request)
+        create_kwargs = dict(
             name=name,
             code=code,
             phone=phone,
@@ -329,12 +330,28 @@ def facility_create(request):
             city=city,
             region=region,
             landmark=landmark,
-            is_active=False,  # Pending approval
+            is_active=is_test,  # auto-approve in test mode; pending otherwise
         )
+        if hasattr(Facility, "is_test_data"):
+            create_kwargs["is_test_data"] = is_test
+        if is_test:
+            if hasattr(Facility, "approved_at"):
+                create_kwargs["approved_at"] = timezone.now()
+            if hasattr(Facility, "approved_by"):
+                create_kwargs["approved_by"] = request.user
+
+        f = Facility.objects.create(**create_kwargs)
 
         from audit.models import AuditLog
         from audit.utils import audit
-        audit(request, AuditLog.Action.CREATE, description=f"created facility {code} (pending approval)")
+        audit(
+            request,
+            AuditLog.Action.CREATE,
+            description=(
+                f"created facility {code} "
+                f"({'auto-approved, test data' if is_test else 'pending approval'})"
+            ),
+        )
 
         return redirect("admin_portal:facility_list")
 
@@ -498,11 +515,13 @@ def staff_create(request):
         )
 
         facility = FacilityModel.objects.get(id=facility_id)
+        is_test = _is_in_test_mode(request)
         Staff.objects.create(
             user=user,
             full_name=f"{first_name} {last_name}",
             facility=facility,
             role=role,
+            is_test_data=is_test,
         )
 
         from audit.models import AuditLog
@@ -745,6 +764,17 @@ def admin_patient_detail(request, patient_id):
 # Bulk Staff CSV Import
 # ============================================================
 import json as _json
+
+
+def _is_in_test_mode(request):
+    """Return True if the current user is in test mode."""
+    if not request.user.is_authenticated:
+        return False
+    try:
+        return request.user.user_profile.test_mode
+    except Exception:
+        return False
+
 
 
 def staff_import(request):
