@@ -149,9 +149,9 @@ def vaccination_coverage(start_date=None, end_date=None):
     ).select_related("patient")
 
     if start_date:
-        vaccinations = vaccinations.filter(date_given__date__gte=start_date)
+        vaccinations = vaccinations.filter(date_given__gte=start_date)
     if end_date:
-        vaccinations = vaccinations.filter(date_given__date__lte=end_date)
+        vaccinations = vaccinations.filter(date_given__lte=end_date)
 
     counts = defaultdict(int)
     patient_sets = defaultdict(set)
