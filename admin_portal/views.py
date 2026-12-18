@@ -216,9 +216,13 @@ def download_report_csv(request, slug):
     if resp:
         return resp
 
-    if not request.user.is_superuser:
+    staff_profile = getattr(request.user, "staff_profile", None)
+    if not (
+        request.user.is_superuser
+        or (staff_profile and staff_profile.role in ("manager", "advisor"))
+    ):
         from django.contrib import messages
-        messages.error(request, "Reports are restricted to superusers.")
+        messages.error(request, "Reports are restricted to managers, advisors, and superusers.")
         return redirect("admin_portal:reports")
 
     from analytics.reports import REPORT_REGISTRY

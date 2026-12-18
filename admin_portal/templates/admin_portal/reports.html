@@ -4,12 +4,7 @@
 
 <h1>📈 Reports</h1>
 
-{% if not user.is_superuser %}
-    <div class="alert alert-warning">
-        <strong>Reports are restricted to superusers.</strong>
-        Contact the administrator to request access.
-    </div>
-{% endif %}
+
 
 <!-- Live stats -->
 <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 24px;">
