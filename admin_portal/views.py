@@ -172,17 +172,22 @@ def reports_page(request):
     from analytics.reports import REPORT_REGISTRY
 
     # Stats on consented patients
-    consented_patients = Patient.objects.filter(data_sharing_consent=True)
+    consented_patients = Patient.objects.filter(
+        data_sharing_consent=True,
+        is_test_data=False,
+    )
     consented_count = consented_patients.count()
 
-    # Count visits/vaccinations for consented patients only
+    # Count non-test visits/vaccinations for consented non-test patients
     consented_visits = Visit.objects.filter(
         patient__in=consented_patients,
         patient__data_sharing_consent=True,
+        is_test_data=False,
     ).count()
     consented_vaccinations = Vaccination.objects.filter(
         patient__in=consented_patients,
         patient__data_sharing_consent=True,
+        is_test_data=False,
     ).count()
 
     # Build reports list with metadata

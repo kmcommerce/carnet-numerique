@@ -44,8 +44,8 @@ def _age_group(age):
 
 
 def _consented_patients():
-    """Return queryset of patients who opted in to data sharing."""
-    return Patient.objects.filter(data_sharing_consent=True)
+    """Return queryset of consented, non-test patients."""
+    return Patient.objects.filter(data_sharing_consent=True, is_test_data=False)
 
 
 def _year_month(dt):
@@ -77,6 +77,7 @@ def regional_summary(start_date=None, end_date=None):
     visits = Visit.objects.filter(
         patient__in=patients,
         patient__data_sharing_consent=True,
+        is_test_data=False,
     ).select_related("facility")
 
     visits = _filter_visits_by_date(visits, start_date, end_date)
@@ -113,6 +114,7 @@ def diagnosis_trends(start_date=None, end_date=None):
     visits = Visit.objects.filter(
         patient__in=patients,
         patient__data_sharing_consent=True,
+        is_test_data=False,
     )
 
     visits = _filter_visits_by_date(visits, start_date, end_date)
@@ -146,6 +148,7 @@ def vaccination_coverage(start_date=None, end_date=None):
     vaccinations = Vaccination.objects.filter(
         patient__in=patients,
         patient__data_sharing_consent=True,
+        is_test_data=False,
     ).select_related("patient")
 
     if start_date:
@@ -193,6 +196,8 @@ def prescription_patterns(start_date=None, end_date=None):
     prescriptions = Prescription.objects.filter(
         visit__patient__in=patients,
         visit__patient__data_sharing_consent=True,
+        is_test_data=False,
+        visit__is_test_data=False,
     ).select_related("visit")
 
     if start_date:
