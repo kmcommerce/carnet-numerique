@@ -242,3 +242,73 @@ def owner_personnel_delete(request, staff_id):
         if not Staff.objects.filter(user=user).exists():
             user.delete()
     return redirect("owner_dashboard")
+
+
+def owner_personnel_edit(request, staff_id):
+    owner, target = _owner_target(request, staff_id)
+    if not owner or not target:
+        return redirect("owner_dashboard")
+
+    is_owner_row = target.role == "owner"
+
+    if request.method == "POST":
+        d = request.POST
+        errors = []
+        full_name = d.get("full_name", "").strip()
+        email = d.get("email", "").strip().lower()
+        role = target.role if is_owner_row else d.get("role", "").strip()
+        password = d.get("password", "")
+
+        if not full_name:
+            errors.append("Full name is required.")
+        if not email:
+            errors.append("Email is required.")
+        elif not EMAIL_RE.match(email):
+            errors.append("Enter a valid email address.")
+        if not is_owner_row and role not in ROLE_KEYS:
+            errors.append("Choose a valid role.")
+        if password and len(password) < 8:
+            errors.append("Password must be at least 8 characters.")
+        if email and EMAIL_RE.match(email):
+            clash = User.objects.filter(
+                Q(email__iexact=email) | Q(username__iexact=email)
+            ).exclude(pk=target.user.pk)
+            if clash.exists():
+                errors.append("This email is already registered.")
+
+        if errors:
+            return render(request, "staff/owner/personnel_edit.html", {
+                "facility": owner.facility,
+                "target": target,
+                "roles": ROLE_CHOICES,
+                "is_owner_row": is_owner_row,
+                "errors": errors,
+                "data": d,
+            })
+
+        if not is_owner_row and ROLE_FIELD.max_length:
+            role = role[:ROLE_FIELD.max_length]
+
+        with transaction.atomic():
+            u = target.user
+            u.email = email
+            u.username = email
+            u.first_name = full_name
+            if password:
+                u.set_password(password)
+            u.save()
+
+            target.full_name = full_name
+            if not is_owner_row:
+                target.role = role
+            target.save()
+
+        return redirect("owner_dashboard")
+
+    return render(request, "staff/owner/personnel_edit.html", {
+        "facility": owner.facility,
+        "target": target,
+        "roles": ROLE_CHOICES,
+        "is_owner_row": is_owner_row,
+        "data": {},
+    })

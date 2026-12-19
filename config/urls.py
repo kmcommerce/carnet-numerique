@@ -35,6 +35,7 @@ urlpatterns = [
     path("staff/owner/personnel/new/", owner_views.owner_personnel_new, name="owner_personnel_new"),
     path("staff/owner/personnel/<int:staff_id>/toggle/", owner_views.owner_personnel_toggle, name="owner_personnel_toggle"),
     path("staff/owner/personnel/<int:staff_id>/delete/", owner_views.owner_personnel_delete, name="owner_personnel_delete"),
+    path("staff/owner/personnel/<int:staff_id>/edit/", owner_views.owner_personnel_edit, name="owner_personnel_edit"),
     path("staff/owner/dashboard/", owner_views.owner_dashboard, name="owner_dashboard"),
     path("staff/personnel/", personnel_views.personnel_login, name="staff_personnel"),
     path("about/", about_view, name="about"),

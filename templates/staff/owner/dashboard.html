@@ -43,6 +43,7 @@
         </div>
         {% if m.role != "owner" %}
         <div style="display:flex;gap:8px">
+          <a href="{% url 'owner_personnel_edit' m.id %}" style="display:inline-flex;align-items:center;min-height:40px;padding:8px 12px;border:1px solid #DCE5E1;border-radius:8px;background:#fff;text-decoration:none;color:inherit">Edit</a>
           <form method="post" action="{% url 'owner_personnel_toggle' m.id %}">
             {% csrf_token %}
             <button type="submit" style="min-height:40px;padding:8px 12px;border:1px solid #DCE5E1;border-radius:8px;background:#fff;cursor:pointer">
