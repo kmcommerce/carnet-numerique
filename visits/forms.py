@@ -21,17 +21,27 @@ class VisitForm(forms.ModelForm):
             "diagnosis": forms.Textarea(attrs={"rows": 2, "placeholder": "e.g. 'Suspected malaria'"}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, request_user=None, **kwargs):
+        self._request_user = request_user
         super().__init__(*args, **kwargs)
         if not self.instance.pk and not self.initial.get("visit_date"):
             now = timezone.localtime(timezone.now())
             self.initial["visit_date"] = now.strftime("%Y-%m-%dT%H:%M")
+
+        qs = Facility.objects.filter(is_active=True).order_by("name")
+        if request_user and request_user.is_authenticated:
+            from accounts.models import Staff
+            staff = Staff.objects.filter(user=request_user).select_related("facility").first()
+            if staff and staff.facility:
+                qs = qs.filter(pk=staff.facility.pk)
+                if not self.instance.pk and not self.initial.get("facility"):
+                    self.initial["facility"] = staff.facility.pk
+        self.fields["facility"].queryset = qs
+
         if not self.instance.pk and not self.initial.get("facility"):
-            first = Facility.objects.filter(is_active=True).order_by("name").first()
+            first = qs.first()
             if first:
                 self.initial["facility"] = first.pk
-        # Only allow active facilities in the dropdown
-        self.fields["facility"].queryset = Facility.objects.filter(is_active=True).order_by("name")
 
     def clean_facility(self):
         facility = self.cleaned_data.get("facility")

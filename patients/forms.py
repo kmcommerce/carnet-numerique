@@ -2,6 +2,7 @@ from django import forms
 from django.utils import timezone
 
 from .models import Patient
+from common.phone import normalize_phone
 
 
 class PatientForm(forms.ModelForm):
@@ -35,6 +36,20 @@ class PatientForm(forms.ModelForm):
     def __init__(self, *args, request_user=None, **kwargs):
         self._request_user = request_user
         super().__init__(*args, **kwargs)
+
+    def clean_phone(self):
+        phone = (self.cleaned_data.get("phone") or "").strip()
+        if not phone:
+            return ""
+        canonical = normalize_phone(phone) or phone
+        qs = Patient.objects.filter(phone=canonical)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(
+                "A patient with this phone number already exists."
+            )
+        return canonical
 
     def clean(self):
         cleaned = super().clean()

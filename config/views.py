@@ -149,7 +149,7 @@ def visit_new(request):
     patient = get_object_or_404(Patient, pk=patient_id)
 
     if request.method == "POST":
-        form = VisitForm(request.POST)
+        form = VisitForm(request.POST, request_user=request.user)
         formset = PrescriptionFormSet(request.POST)
         if form.is_valid() and formset.is_valid():
             with transaction.atomic():
@@ -168,7 +168,7 @@ def visit_new(request):
             )
             return redirect("patient_detail", patient_id=patient.id)
     else:
-        form = VisitForm()
+        form = VisitForm(request_user=request.user)
         formset = PrescriptionFormSet()
 
     return render(request, "visits/new.html", {
