@@ -28,6 +28,11 @@ def _is_in_test_mode(request):
 
 @login_required
 def home(request):
+    from accounts.models import Staff
+    staff_member = None
+    if request.user.is_authenticated:
+        staff_member = Staff.objects.filter(user=request.user).select_related("facility").first()
+    is_owner = bool(staff_member and staff_member.role == "owner")
     q = (request.GET.get("q") or "").strip()
 
     if q:
@@ -53,6 +58,8 @@ def home(request):
             "q": q,
             "patients": patients,
             "is_search": True,
+            "staff_member": staff_member,
+            "is_owner": is_owner,
         })
 
     today = date.today()
@@ -71,6 +78,8 @@ def home(request):
     return render(request, "home.html", {
         "q": "",
         "is_search": False,
+        "staff_member": staff_member,
+        "is_owner": is_owner,
         "today": today,
         "today_visits": today_visits,
         "recent_patients": recent_patients,

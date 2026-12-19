@@ -2,6 +2,18 @@
 {% block title %}Home — Carnet Numérique{% endblock %}
 {% block content %}
 
+{% if staff_member %}
+<div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+  <div>
+    <strong>{{ staff_member.full_name }}</strong>
+    <span class="muted">· {{ staff_member.role }}{% if staff_member.facility %} · {{ staff_member.facility.name }} ({{ staff_member.facility.code }}){% endif %}</span>
+  </div>
+  {% if is_owner %}
+    <a href="{% url 'owner_dashboard' %}" class="btn btn-primary">Owner dashboard</a>
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="hero">
     <h1>Welcome back, Madame Chafeh</h1>
     <div class="date">Today is {% now "l, F j, Y" %}</div>

@@ -24,7 +24,7 @@
 </head>
 <body>
 <main>
-  <a class="back" href="/home/">← Home</a>
+  <div style="display:flex;justify-content:space-between;margin-bottom:12px"><a class="back" href="/home/" style="margin:0">← Home</a><a class="back" href="/logout/" style="margin:0">Log out</a></div>
   <h1>{{ facility.name }}</h1>
   <p class="lede">Code: <code>{{ facility.code }}</code> · {% if is_approved %}Approved{% else %}Pending approval{% endif %}</p>
   {% if not is_approved %}
