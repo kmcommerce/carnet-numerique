@@ -67,7 +67,10 @@ class PatientViewSet(viewsets.ModelViewSet):
                 {"detail": f"Missing required fields: {', '.join(missing)}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if not data.get("consent_given"):
+        consent_given = data.get("consent_given")
+        if isinstance(consent_given, str):
+            consent_given = consent_given.strip().lower() in ("1", "true", "yes", "on")
+        if not consent_given:
             return Response(
                 {"detail": "Patient consent must be recorded before registration (consent_given=true)."},
                 status=status.HTTP_400_BAD_REQUEST,

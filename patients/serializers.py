@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from common.phone import format_phone_for_display, normalize_phone
@@ -38,6 +39,16 @@ class PatientSerializer(serializers.ModelSerializer):
 
     def get_phone_display(self, obj):
         return format_phone_for_display(obj.phone)
+
+    def create(self, validated_data):
+        consent_given = self.initial_data.get("consent_given")
+        if isinstance(consent_given, str):
+            consent_given = consent_given.strip().lower() in ("1", "true", "yes", "on")
+        if consent_given:
+            validated_data["consent_status"] = Patient.ConsentStatus.GIVEN
+            validated_data["consent_date"] = timezone.now().date()
+            validated_data["consent_cannot_reason"] = ""
+        return Patient.objects.create(**validated_data)
 
     def validate_phone(self, value):
         if value:
