@@ -35,9 +35,26 @@
   <h2>Personnel ({{ members|length }})</h2>
   <ul class="members">
     {% for m in members %}
-      <li>
-        <strong>{{ m.full_name }}</strong><span class="role">{{ m.role }}</span><br>
-        <small>{{ m.user.email }}</small>
+      <li style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <strong>{{ m.full_name }}</strong><span class="role">{{ m.role }}</span>
+          {% if not m.user.is_active %}<span class="role" style="background:#FEE4E2;color:#B42318">disabled</span>{% endif %}<br>
+          <small>{{ m.user.email }}</small>
+        </div>
+        {% if m.role != "owner" %}
+        <div style="display:flex;gap:8px">
+          <form method="post" action="{% url 'owner_personnel_toggle' m.id %}">
+            {% csrf_token %}
+            <button type="submit" style="min-height:40px;padding:8px 12px;border:1px solid #DCE5E1;border-radius:8px;background:#fff;cursor:pointer">
+              {% if m.user.is_active %}Deactivate{% else %}Reactivate{% endif %}
+            </button>
+          </form>
+          <form method="post" action="{% url 'owner_personnel_delete' m.id %}" onsubmit="return confirm('Remove {{ m.full_name }}?')">
+            {% csrf_token %}
+            <button type="submit" style="min-height:40px;padding:8px 12px;border:1px solid #F5B5AE;border-radius:8px;background:#FEE4E2;color:#B42318;cursor:pointer">Remove</button>
+          </form>
+        </div>
+        {% endif %}
       </li>
     {% empty %}
       <li class="empty">No personnel yet. Add the first staff member.</li>

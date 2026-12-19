@@ -206,3 +206,39 @@ def owner_personnel_new(request):
         "staff/owner/personnel_new.html",
         {"facility": facility, "roles": ROLE_CHOICES, "data": {}},
     )
+
+
+def _owner_target(request, staff_id):
+    owner = _get_owner(request)
+    if not owner:
+        return None, None
+    target = (
+        Staff.objects.filter(pk=staff_id, facility=owner.facility)
+        .select_related("user", "facility")
+        .first()
+    )
+    return owner, target
+
+
+def owner_personnel_toggle(request, staff_id):
+    owner, target = _owner_target(request, staff_id)
+    if not owner or not target:
+        return redirect("owner_dashboard")
+    if request.method == "POST":
+        if target.role == "owner":
+            return redirect("owner_dashboard")
+        target.user.is_active = not target.user.is_active
+        target.user.save(update_fields=["is_active"])
+    return redirect("owner_dashboard")
+
+
+def owner_personnel_delete(request, staff_id):
+    owner, target = _owner_target(request, staff_id)
+    if not owner or not target:
+        return redirect("owner_dashboard")
+    if request.method == "POST" and target.role != "owner":
+        user = target.user
+        target.delete()
+        if not Staff.objects.filter(user=user).exists():
+            user.delete()
+    return redirect("owner_dashboard")
