@@ -35,7 +35,10 @@
                         <span class="badge badge-warning">⚠ Pending</span>
                     {% endif %}
                 </td>
-                <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Open →</a></td>
+                <td style="white-space:nowrap">
+                    <a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Open →</a>
+                    <a href="/patient/" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" title="Open patient portal (share code {{ p.patient_code }})">Portal ↗</a>
+                </td>
             </tr>
         {% endfor %}
     </tbody>
