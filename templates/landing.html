@@ -31,7 +31,11 @@
   .admin a{text-decoration:underline}
   footer{text-align:center;color:var(--muted);font-size:14px;padding:24px 20px 40px}
   :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-  @media (max-width:520px){header nav a.hide-sm{display:none}}
+  @media (max-width:520px){
+    header{flex-wrap:wrap;gap:8px}
+    header nav{display:flex;flex-wrap:wrap;gap:10px}
+    header nav a{margin-left:0;font-size:14px}
+  }
 </style>
 </head>
 <body>
@@ -40,8 +44,8 @@
   <nav aria-label="Top">
     <a href="?lang=fr" lang="fr">FR</a>
     <a href="?lang=en" lang="en">EN</a>
-    <a class="hide-sm" href="/about/">About Us</a>
-    <a class="hide-sm" href="/contact/">Contact Us</a>
+    <a href="/about/">About Us</a>
+    <a href="/contact/">Contact Us</a>
   </nav>
 </header>
 <main>
