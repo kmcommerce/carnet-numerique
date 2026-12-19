@@ -33,6 +33,7 @@ def home(request):
     if request.user.is_authenticated:
         staff_member = Staff.objects.filter(user=request.user).select_related("facility").first()
     is_owner = bool(staff_member and staff_member.role == "owner")
+    facility = staff_member.facility if staff_member else None
     q = (request.GET.get("q") or "").strip()
 
     if q:
@@ -49,7 +50,10 @@ def home(request):
         )
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
-        patients = Patient.objects.filter(query).order_by("last_name", "first_name")[:50]
+        patients_qs = Patient.objects.filter(query)
+        if facility:
+            patients_qs = patients_qs.filter(visits__facility=facility).distinct()
+        patients = patients_qs.order_by("last_name", "first_name")[:50]
 
         if patients:
             audit(request, AuditLog.Action.SEARCH, description=f"q={q!r} matched {patients.__len__()}")
@@ -63,15 +67,20 @@ def home(request):
         })
 
     today = date.today()
+    visits_qs = Visit.objects.filter(visit_date__date=today)
+    patients_base = Patient.objects.all()
+    if facility:
+        visits_qs = visits_qs.filter(facility=facility)
+        patients_base = patients_base.filter(visits__facility=facility).distinct()
+
     today_visits = (
-        Visit.objects.filter(visit_date__date=today)
+        visits_qs
         .select_related("patient", "facility", "staff")
         .order_by("-visit_date")[:20]
     )
-    recent_patients = Patient.objects.order_by("-created_at")[:20]
-    # Consent "missing" = anything not given
+    recent_patients = patients_base.order_by("-created_at")[:20]
     missing_consent = (
-        Patient.objects.exclude(consent_status=Patient.ConsentStatus.GIVEN)
+        patients_base.exclude(consent_status=Patient.ConsentStatus.GIVEN)
         .order_by("-created_at")[:10]
     )
 

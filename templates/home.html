@@ -7,6 +7,7 @@
   <div>
     <strong>{{ staff_member.full_name }}</strong>
     <span class="muted">· {{ staff_member.role }}{% if staff_member.facility %} · {{ staff_member.facility.name }} ({{ staff_member.facility.code }}){% endif %}</span>
+    {% if staff_member.facility %}<br><span class="muted" style="font-size:13px">Showing data for your facility only.</span>{% endif %}
   </div>
   {% if is_owner %}
     <a href="{% url 'owner_dashboard' %}" class="btn btn-primary">Owner dashboard</a>
