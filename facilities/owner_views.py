@@ -106,3 +106,103 @@ def owner_pending(request):
             .first()
         )
     return render(request, "staff/owner/pending.html", {"facility": facility, "email": email})
+
+ROLE_FIELD = Staff._meta.get_field("role")
+ROLE_CHOICES = list(ROLE_FIELD.choices) if ROLE_FIELD.choices else [
+    ("doctor", "Doctor"),
+    ("nurse", "Nurse"),
+    ("midwife", "Midwife"),
+    ("receptionist", "Receptionist"),
+    ("other", "Other"),
+]
+ROLE_KEYS = {k for k, _ in ROLE_CHOICES}
+
+
+def _get_owner(request):
+    if not request.user.is_authenticated:
+        return None
+    return (
+        Staff.objects.filter(user=request.user, role="owner")
+        .select_related("facility")
+        .first()
+    )
+
+
+def owner_dashboard(request):
+    owner = _get_owner(request)
+    if not owner:
+        return redirect("staff_chooser")
+    facility = owner.facility
+    members = (
+        Staff.objects.filter(facility=facility)
+        .select_related("user")
+        .order_by("role", "full_name")
+    )
+    return render(
+        request,
+        "staff/owner/dashboard.html",
+        {"facility": facility, "members": members, "is_approved": facility.is_active and facility.approved_at},
+    )
+
+
+def owner_personnel_new(request):
+    owner = _get_owner(request)
+    if not owner:
+        return redirect("staff_chooser")
+    facility = owner.facility
+
+    if request.method == "POST":
+        d = request.POST
+        errors = []
+        full_name = d.get("full_name", "").strip()
+        email = d.get("email", "").strip().lower()
+        role = d.get("role", "").strip()
+        password = d.get("password", "")
+
+        if not full_name:
+            errors.append("Full name is required.")
+        if not email:
+            errors.append("Email is required.")
+        elif not EMAIL_RE.match(email):
+            errors.append("Enter a valid email address.")
+        if role not in ROLE_KEYS:
+            errors.append("Choose a valid role.")
+        if len(password) < 8:
+            errors.append("Password must be at least 8 characters.")
+        if email and EMAIL_RE.match(email):
+            if (User.objects.filter(email__iexact=email).exists()
+                    or User.objects.filter(username__iexact=email).exists()):
+                errors.append("This email is already registered.")
+
+        if errors:
+            return render(
+                request,
+                "staff/owner/personnel_new.html",
+                {"facility": facility, "roles": ROLE_CHOICES, "errors": errors, "data": d},
+            )
+
+        if ROLE_FIELD.max_length:
+            role = role[:ROLE_FIELD.max_length]
+
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                password=password,
+                first_name=full_name,
+            )
+            Staff.objects.create(
+                user=user,
+                full_name=full_name,
+                facility=facility,
+                role=role,
+                is_test_data=False,
+            )
+
+        return redirect("owner_dashboard")
+
+    return render(
+        request,
+        "staff/owner/personnel_new.html",
+        {"facility": facility, "roles": ROLE_CHOICES, "data": {}},
+    )

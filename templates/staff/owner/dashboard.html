@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ facility.name }} · Owner</title>
+<style>
+  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
+  h1{font-size:26px;margin:0 0 4px}
+  .lede{color:#4B5F59;margin:0 0 16px}
+  .warn{background:#FEF3C7;color:#B45309;border:1px solid #F5D08A;border-radius:8px;padding:10px 12px;margin:0 0 16px;font-size:14px}
+  code{background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #DCE5E1}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;
+    border-radius:10px;background:#0B6E5B;color:#fff;font-weight:600;text-decoration:none}
+  .members{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
+  .members li{background:#fff;border:1px solid #DCE5E1;border-radius:10px;padding:12px 14px}
+  .members small{color:#4B5F59}
+  .role{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#E6F4F0;color:#0B6E5B;margin-left:6px;vertical-align:middle}
+  .empty{color:#4B5F59}
+  h2{font-size:18px;margin:24px 0 0}
+  a.back{color:#4B5F59;font-size:14px;text-decoration:none;display:inline-block;margin-bottom:12px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/home/">← Home</a>
+  <h1>{{ facility.name }}</h1>
+  <p class="lede">Code: <code>{{ facility.code }}</code> · {% if is_approved %}Approved{% else %}Pending approval{% endif %}</p>
+  {% if not is_approved %}
+    <div class="warn">Pending administrator approval — personnel sign-in is locked until approved.</div>
+  {% endif %}
+  <a class="btn" href="{% url 'owner_personnel_new' %}">+ Add personnel</a>
+
+  <h2>Personnel ({{ members|length }})</h2>
+  <ul class="members">
+    {% for m in members %}
+      <li>
+        <strong>{{ m.full_name }}</strong><span class="role">{{ m.role }}</span><br>
+        <small>{{ m.user.email }}</small>
+      </li>
+    {% empty %}
+      <li class="empty">No personnel yet. Add the first staff member.</li>
+    {% endfor %}
+  </ul>
+</main>
+</body>
+</html>
