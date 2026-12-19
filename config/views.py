@@ -258,3 +258,16 @@ def contact_view(request):
             return redirect("contact")
 
     return render(request, "contact.html")
+
+from django.shortcuts import render, redirect
+
+def landing_view(request):
+    if request.user.is_authenticated:
+        return redirect("home")
+    return render(request, "landing.html")
+
+def staff_chooser(request):
+    return render(request, "staff/chooser.html")
+
+def staff_stub(request, role):
+    return render(request, "staff/stub.html", {"role": role})

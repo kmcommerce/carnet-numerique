@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnet Numérique</title>
+<style>
+  :root{--bg:#F7FAF8;--surface:#fff;--ink:#0E1F1A;--muted:#4B5F59;--border:#DCE5E1;
+    --patient:#1D5FA8;--patient-tint:#E8F0FA;--staff:#0B6E5B;--staff-tint:#E6F4F0;--focus:#0E1F1A}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 system-ui,sans-serif}
+  a{color:inherit}
+  header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)}
+  header nav a{margin-left:16px;text-decoration:none;font-size:15px}
+  .brand{font-weight:700}
+  main{max-width:1040px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:clamp(28px,5vw,40px);margin:8px 0 4px}
+  .lede{color:var(--muted);margin:0 0 28px}
+  .choices{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{display:flex;flex-direction:column;gap:12px;min-height:180px;padding:24px;
+    border:1px solid var(--border);border-radius:16px;background:var(--surface);text-decoration:none}
+  .card--patient{border-top:4px solid var(--patient);background:var(--patient-tint)}
+  .card--staff{border-top:4px solid var(--staff);background:var(--staff-tint)}
+  .card h2{margin:0;font-size:22px}
+  .card p{margin:0;color:var(--muted)}
+  .cta{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;
+    border-radius:10px;font-weight:600;color:#fff;margin-top:auto}
+  .card--patient .cta{background:var(--patient)}
+  .card--staff .cta{background:var(--staff)}
+  .admin{margin-top:32px;color:var(--muted);font-size:15px}
+  .admin a{text-decoration:underline}
+  footer{text-align:center;color:var(--muted);font-size:14px;padding:24px 20px 40px}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  @media (max-width:520px){header nav a.hide-sm{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">Carnet Numérique</span>
+  <nav aria-label="Top">
+    <a href="?lang=fr" lang="fr">FR</a>
+    <a href="?lang=en" lang="en">EN</a>
+    <a class="hide-sm" href="/about/">About Us</a>
+    <a class="hide-sm" href="/contact/">Contact Us</a>
+  </nav>
+</header>
+<main>
+  <h1>Your health record, calm and clear.</h1>
+  <p class="lede">Choose your space to continue.</p>
+  <div class="choices">
+    <a class="card card--patient" href="/patient/">
+      <span aria-hidden="true">👤</span>
+      <h2>I’m a patient</h2>
+      <p>Access visits, records and consent.</p>
+      <span class="cta">Open patient portal →</span>
+    </a>
+    <a class="card card--staff" href="/staff/">
+      <span aria-hidden="true">🏥</span>
+      <h2>I work in a facility</h2>
+      <p>Owners register a facility; personnel sign in.</p>
+      <span class="cta">Continue as staff →</span>
+    </a>
+  </div>
+  <p class="admin"><a href="/admin-portal/">Administration</a> · System administrators only</p>
+</main>
+<footer>Privacy · Consent · Made in Cameroon · v1.0</footer>
+</body>
+</html>

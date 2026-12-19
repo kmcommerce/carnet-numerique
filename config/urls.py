@@ -3,6 +3,8 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
+from facilities import owner_views
+from facilities import personnel_views
 
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
@@ -15,6 +17,7 @@ from config.views import (
 from analytics import api_views as analytics_api
 
 
+from .views import landing_view, staff_chooser, staff_stub
 urlpatterns = [
     path("admin/", admin.site.urls),
     # Patient portal (self-service, web)
@@ -24,7 +27,12 @@ urlpatterns = [
     path("admin-portal/", include("admin_portal.urls")),
 
     # Staff app
-    path("", home, name="home"),
+    path("", landing_view, name="landing"),
+    path("home/", home, name="home"),
+    path("staff/", staff_chooser, name="staff_chooser"),
+    path("staff/owner/", owner_views.owner_register, name="staff_owner"),
+    path("staff/owner/pending/", owner_views.owner_pending, name="owner_pending"),
+    path("staff/personnel/", personnel_views.personnel_login, name="staff_personnel"),
     path("about/", about_view, name="about"),
     path("contact/", contact_view, name="contact"),
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
