@@ -23,9 +23,13 @@
         .patient-header nav a:hover { opacity: 1; text-decoration: underline; }
         .patient-main { max-width: 640px; margin: 24px auto; padding: 0 16px; }
         .patient-footer { text-align: center; padding: 24px 16px; color: var(--muted); font-size: 12px; }
-    </style>
+    
+  .portal-back { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; margin:12px 20px 0; border-radius:10px; background:#E8F0FA; color:#1D5FA8; border:1px solid #B7CDEB; font-weight:600; text-decoration:none; }
+</style>
 </head>
 <body>
+<a class="portal-back" href="/">← Back to home</a>
+
     <header class="patient-header">
         <a href="/patient/" class="brand">📋 Carnet Numérique</a>
         {% if request.session.patient_id %}
