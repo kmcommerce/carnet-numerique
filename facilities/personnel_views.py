@@ -23,8 +23,19 @@ def _all_facilities_with_status():
     return items
 
 
+def _facility_context():
+    items = _all_facilities_with_status()
+    return {
+        "facilities": items,
+        "approved_facilities": [f for f in items if f.ui_status == "approved"],
+        "pending_facilities": [f for f in items if f.ui_status == "pending"],
+        "blocked_facilities": [f for f in items if f.ui_status == "blocked"],
+    }
+
+
 def personnel_login(request):
-    facilities = _all_facilities_with_status()
+    ctx = _facility_context()
+    facilities = ctx["facilities"]
     selected_status = ""
     selected_label = ""
 
@@ -83,6 +94,9 @@ def personnel_login(request):
             "staff/personnel/login.html",
             {
                 "facilities": facilities,
+                "approved_facilities": ctx["approved_facilities"],
+                "pending_facilities": ctx["pending_facilities"],
+                "blocked_facilities": ctx["blocked_facilities"],
                 "selected_status": selected_status,
                 "selected_label": selected_label,
                 "errors": errors,
@@ -95,6 +109,9 @@ def personnel_login(request):
         "staff/personnel/login.html",
         {
             "facilities": facilities,
+            "approved_facilities": ctx["approved_facilities"],
+            "pending_facilities": ctx["pending_facilities"],
+            "blocked_facilities": ctx["blocked_facilities"],
             "selected_status": "",
             "selected_label": "",
             "data": {},

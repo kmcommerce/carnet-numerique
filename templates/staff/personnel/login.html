@@ -54,7 +54,7 @@
     </label>
     <label>Email *<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
     <label>Password *<input name="password" type="password" required></label>
-    <button type="submit">Sign in</button>
+    <button type="submit" id="submitBtn">Sign in</button>
   </form>
 </main>
 <script>
@@ -66,6 +66,8 @@
     function update() {
       var opt = sel.options[sel.selectedIndex];
       var status = opt ? opt.dataset.status : '';
+      var btn = document.getElementById('submitBtn');
+      var locked = (status === 'pending' || status === 'blocked');
       if (status === 'pending') {
         box.className = 'warn';
         box.textContent = 'Pending approval (sign-in locked): ' + (opt.dataset.label || opt.textContent.trim());
@@ -76,6 +78,11 @@
         box.style.display = 'block';
       } else {
         box.style.display = 'none';
+      }
+      if (btn) {
+        btn.disabled = locked;
+        btn.style.opacity = locked ? '0.5' : '1';
+        btn.style.cursor = locked ? 'not-allowed' : 'pointer';
       }
     }
 
