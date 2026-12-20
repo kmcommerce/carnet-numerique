@@ -16,9 +16,11 @@
   input:focus,select:focus{outline:2px solid #0E1F1A;outline-offset:1px}
   .err{background:#FEE4E2;color:#B42318;border:1px solid #F5B5AE;border-radius:8px;padding:10px 12px;margin:0 0 12px}
   .warn{background:#FEF3C7;color:#B45309;border:1px solid #F5D08A;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+  .blocked{background:#FEE4E2;color:#B42318;border:1px solid #F5B5AE;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px}
   button{min-height:48px;width:100%;padding:12px;border:0;border-radius:10px;background:#0B6E5B;
     color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:16px}
-  a.back{color:#4B5F59;font-size:14px;text-decoration:none;display:inline-block;margin-bottom:12px}
+  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:12px;
+    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
@@ -29,39 +31,25 @@
 
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
-  {% if not facilities and not pending_facilities %}
+  {% if not facilities %}
     <div class="warn">No facilities registered yet. Ask your facility owner to register one first.</div>
   {% endif %}
 
-  {% if pending_facilities %}
-    <div class="warn">
-      Pending approval (sign-in locked): {% for f in pending_facilities %}{{ f.name }} ({{ f.code }}){% if not forloop.last %}, {% endif %}{% endfor %}
-    </div>
-  {% endif %}
+  <div id="statusNotice" class="warn" style="display:none"></div>
 
   <form method="post" novalidate>
     {% csrf_token %}
     <label>Facility *
-      <select name="facility" required>
+      <select name="facility" id="facilitySelect" required>
         <option value="">— Select facility —</option>
-        {% if facilities %}
-        <optgroup label="Approved">
-          {% for f in facilities %}
-            <option value="{{ f.id }}" {% if data.facility == f.id|stringformat:"s" %}selected{% endif %}>
-              {{ f.name }} ({{ f.code }}){% if f.city %} — {{ f.city }}{% endif %}
-            </option>
-          {% endfor %}
-        </optgroup>
-        {% endif %}
-        {% if pending_facilities %}
-        <optgroup label="Pending approval">
-          {% for f in pending_facilities %}
-            <option value="{{ f.id }}" {% if data.facility == f.id|stringformat:"s" %}selected{% endif %}>
-              {{ f.name }} ({{ f.code }}) — pending
-            </option>
-          {% endfor %}
-        </optgroup>
-        {% endif %}
+        {% for f in facilities %}
+          <option value="{{ f.id }}"
+                  data-status="{{ f.ui_status }}"
+                  data-label="{{ f.name }} ({{ f.code }})"
+                  {% if data.facility == f.id|stringformat:"s" %}selected{% endif %}>
+            {{ f.name }} ({{ f.code }}){% if f.ui_status == "pending" %} — pending{% elif f.ui_status == "blocked" %} — blocked{% endif %}
+          </option>
+        {% endfor %}
       </select>
     </label>
     <label>Email *<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
@@ -69,5 +57,31 @@
     <button type="submit">Sign in</button>
   </form>
 </main>
+<script>
+  (function () {
+    var sel = document.getElementById('facilitySelect');
+    var box = document.getElementById('statusNotice');
+    if (!sel || !box) return;
+
+    function update() {
+      var opt = sel.options[sel.selectedIndex];
+      var status = opt ? opt.dataset.status : '';
+      if (status === 'pending') {
+        box.className = 'warn';
+        box.textContent = 'Pending approval (sign-in locked): ' + (opt.dataset.label || opt.textContent.trim());
+        box.style.display = 'block';
+      } else if (status === 'blocked') {
+        box.className = 'blocked';
+        box.textContent = 'Facility blocked (sign-in locked): ' + (opt.dataset.label || opt.textContent.trim());
+        box.style.display = 'block';
+      } else {
+        box.style.display = 'none';
+      }
+    }
+
+    sel.addEventListener('change', update);
+    update();
+  })();
+</script>
 </body>
 </html>

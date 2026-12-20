@@ -7,11 +7,26 @@ from accounts.models import Staff
 User = get_user_model()
 
 
+def facility_ui_status(f):
+    """Return approved | pending | blocked based on real fields."""
+    if f.is_active and f.approved_at is not None:
+        return "approved"
+    if f.approved_at is None:
+        return "pending"
+    return "blocked"
+
+
+def _all_facilities_with_status():
+    items = list(Facility.objects.all().order_by("name"))
+    for f in items:
+        f.ui_status = facility_ui_status(f)
+    return items
+
+
 def personnel_login(request):
-    approved = Facility.objects.filter(
-        is_active=True, approved_at__isnull=False
-    ).order_by("name")
-    pending = Facility.objects.filter(is_active=False).order_by("name")
+    facilities = _all_facilities_with_status()
+    selected_status = ""
+    selected_label = ""
 
     if request.method == "POST":
         d = request.POST
@@ -21,15 +36,25 @@ def personnel_login(request):
         errors = []
 
         facility = Facility.objects.filter(pk=facility_id).first() if facility_id else None
-
         if facility is None:
             errors.append("Please select a facility.")
-        elif not (facility.is_active and facility.approved_at is not None):
-            errors.append(
-                f"Facility “{facility.name}” is pending administrator approval. "
-                "You will be able to sign in once it is approved."
-            )
-            facility = None
+        else:
+            status = facility_ui_status(facility)
+            selected_status = status
+            selected_label = f"{facility.name} ({facility.code})"
+
+            if status == "pending":
+                errors.append(
+                    f"Pending approval (sign-in locked): {selected_label}. "
+                    "You will be able to sign in once an administrator approves it."
+                )
+                facility = None
+            elif status == "blocked":
+                errors.append(
+                    f"Facility blocked (sign-in locked): {selected_label}. "
+                    "This facility has been deactivated by an administrator."
+                )
+                facility = None
 
         user = None
         if email:
@@ -48,18 +73,7 @@ def personnel_login(request):
                 else:
                     staff = Staff.objects.filter(user=auth_user, facility=facility).first()
                     if staff is None:
-                        pending_staff = (
-                            Staff.objects.filter(user=auth_user, facility__is_active=False)
-                            .select_related("facility")
-                            .first()
-                        )
-                        if pending_staff:
-                            errors.append(
-                                f"Your facility “{pending_staff.facility.name}” is pending "
-                                "administrator approval. You will be able to sign in once approved."
-                            )
-                        else:
-                            errors.append("This account is not registered at the selected facility.")
+                        errors.append("This account is not registered at the selected facility.")
                     else:
                         auth_login(request, auth_user)
                         return redirect("owner_dashboard") if staff.role == "owner" else redirect("home")
@@ -67,11 +81,22 @@ def personnel_login(request):
         return render(
             request,
             "staff/personnel/login.html",
-            {"facilities": approved, "pending_facilities": pending, "errors": errors, "data": d},
+            {
+                "facilities": facilities,
+                "selected_status": selected_status,
+                "selected_label": selected_label,
+                "errors": errors,
+                "data": d,
+            },
         )
 
     return render(
         request,
         "staff/personnel/login.html",
-        {"facilities": approved, "pending_facilities": pending, "data": {}},
+        {
+            "facilities": facilities,
+            "selected_status": "",
+            "selected_label": "",
+            "data": {},
+        },
     )
