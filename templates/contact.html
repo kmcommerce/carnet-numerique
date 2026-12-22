@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Contact — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "contact.title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
 <div class="hero">
-    <h1>Contact Us</h1>
-    <p class="subtitle">We'd love to hear from you.</p>
+    <h1>{% tr "contact.title" %}</h1>
+    <p class="subtitle">{% tr "contact.subtitle" %}</p>
 </div>
 
 {% if messages %}
@@ -14,25 +15,25 @@
 {% endif %}
 
 <div class="card">
-    <h2>Send us a message</h2>
+    <h2>{% tr "contact.form_title" %}</h2>
     <form method="post">
         {% csrf_token %}
         <div class="form-grid-2">
             <div class="field">
-                <label for="name">Your name</label>
+                <label for="name">{% tr "contact.name" %}</label>
                 <input type="text" name="name" id="name" required>
             </div>
             <div class="field">
-                <label for="email">Your email</label>
+                <label for="email">{% tr "contact.email_label" %}</label>
                 <input type="email" name="email" id="email" required>
             </div>
         </div>
         <div class="field">
-            <label for="subject">Subject</label>
+            <label for="subject">{% tr "contact.subject" %}</label>
             <input type="text" name="subject" id="subject" required>
         </div>
         <div class="field">
-            <label for="message">Message</label>
+            <label for="message">{% tr "contact.message" %}</label>
             <textarea name="message" id="message" rows="6" required></textarea>
         </div>
         <div style="position: absolute; left: -9999px; opacity: 0;" aria-hidden="true">
@@ -40,22 +41,22 @@
             <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
         </div>
         <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Send message</button>
+            <button type="submit" class="btn btn-primary">{% tr "contact.send" %}</button>
         </div>
     </form>
 </div>
 
 <div class="card">
-    <h2>Other ways to reach us</h2>
+    <h2>{% tr "contact.other_title" %}</h2>
     <dl class="kv">
-        <dt>Email</dt>
+        <dt>{% tr "contact.other_email" %}</dt>
         <dd><a href="mailto:cameroondata@gmail.com">cameroondata@gmail.com</a></dd>
-        <dt>Phone</dt>
+        <dt>{% tr "contact.other_phone" %}</dt>
         <dd><a href="tel:+237671483930">+237 671 48 39 30</a></dd>
-        <dt>Location</dt>
-        <dd>Based in Cameroon</dd>
+        <dt>{% tr "contact.other_location" %}</dt>
+        <dd>{% tr "contact.other_location_value" %}</dd>
     </dl>
-    <p class="muted small">We aim to respond within 48 hours.</p>
+    <p class="muted small">{% tr "contact.response_time" %}</p>
 </div>
 
 {% endblock %}

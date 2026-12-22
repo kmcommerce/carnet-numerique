@@ -1,9 +1,10 @@
+{% load i18n_extras %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Facility owner · Carnet Numérique</title>
+<title>{% tr "staff.owner_title" %} · Carnet Numérique</title>
 <style>
   body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
   main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
@@ -19,54 +20,41 @@
   .err{background:#FEE4E2;color:#B42318;border:1px solid #F5B5AE;border-radius:8px;padding:10px 12px;margin:0 0 12px}
   button{min-height:48px;width:100%;padding:12px;border:0;border-radius:10px;background:#0B6E5B;
     color:#fff;font-size:16px;font-weight:600;cursor:pointer}
-  a.back{color:#4B5F59;font-size:14px;text-decoration:none;display:inline-block;margin-bottom:12px}
+  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:12px;
+    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
   @media (max-width:520px){.row{grid-template-columns:1fr}}
-
-  .back, a.back { color:#1D5FA8 !important; background:#E8F0FA; border:1px solid #B7CDEB; border-radius:10px; padding:8px 14px; min-height:44px; display:inline-flex; align-items:center; font-weight:600; text-decoration:none; margin-bottom:12px; }
 </style>
 </head>
 <body>
 <main>
-  <a class="back" href="/staff/">← Staff portal</a>
-  <h1>Register your facility</h1>
-  <p class="lede">Your facility will be reviewed by an administrator before activation.</p>
-
+  <a class="back" href="/staff/">{% tr "staff.back" %}</a>
+  <h1>{% tr "owner.register_title" %}</h1>
+  <p class="lede">{% tr "owner.register_lede" %}</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-
   <form method="post" novalidate>
     {% csrf_token %}
     <fieldset>
-      <legend>Your account</legend>
-      <label>Full name *<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
-      <label>Email *<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
-      <label>Phone<input name="phone" value="{{ data.phone|default:'' }}"></label>
-      <label>Password * (min 8)<input name="password" type="password" minlength="8" required></label>
+      <legend>{% tr "owner.account_legend" %}</legend>
+      <label>{% tr "owner.full_name" %}<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
+      <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
+      <label>{% tr "owner.phone" %}<input name="phone" value="{{ data.phone|default:'' }}"></label>
+      <label>{% tr "owner.password" %}<input name="password" type="password" minlength="8" required></label>
     </fieldset>
-
     <fieldset>
-      <legend>Your facility</legend>
-      <label>Facility name *<input name="facility_name" value="{{ data.facility_name|default:'' }}" required></label>
-      <label>Facility phone<input name="facility_phone" value="{{ data.facility_phone|default:'' }}"></label>
+      <legend>{% tr "owner.facility_legend" %}</legend>
+      <label>{% tr "owner.facility_name" %}<input name="facility_name" value="{{ data.facility_name|default:'' }}" required></label>
+      <label>{% tr "owner.facility_phone" %}<input name="facility_phone" value="{{ data.facility_phone|default:'' }}"></label>
       <div class="row">
-        <label>Quartier<input name="quartier" value="{{ data.quartier|default:'' }}"></label>
-        <label>City<input name="city" value="{{ data.city|default:'' }}"></label>
+        <label>{% tr "owner.quartier" %}<input name="quartier" value="{{ data.quartier|default:'' }}"></label>
+        <label>{% tr "owner.city" %}<input name="city" value="{{ data.city|default:'' }}"></label>
       </div>
       <div class="row">
-        <label>Region<input name="region" value="{{ data.region|default:'' }}"></label>
-        <label>Landmark<input name="landmark" value="{{ data.landmark|default:'' }}"></label>
+        <label>{% tr "owner.region" %}<input name="region" value="{{ data.region|default:'' }}"></label>
+        <label>{% tr "owner.landmark" %}<input name="landmark" value="{{ data.landmark|default:'' }}"></label>
       </div>
     </fieldset>
-
-    <button type="submit">Submit for approval</button>
+    <button type="submit">{% tr "owner.submit" %}</button>
   </form>
 </main>
-
-<style>
-  a.back, .back {
-    color:#1D5FA8 !important; background:#E8F0FA !important; border:1px solid #B7CDEB !important;
-    border-radius:10px !important; padding:8px 14px !important; min-height:44px;
-    display:inline-flex; align-items:center; font-weight:600; text-decoration:none;
-  }
-</style>
 </body>
 </html>
