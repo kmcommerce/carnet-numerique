@@ -17,8 +17,10 @@ from config.views import (
 from analytics import api_views as analytics_api
 
 
-from .views import landing_view, staff_chooser, staff_stub
+from .views import landing_view, language_select, set_language_simple, staff_chooser, staff_stub
 urlpatterns = [
+    path("language/", language_select, name="language_select"),
+    path("language/<str:code>/", set_language_simple, name="set_language_simple"),
     path("admin/", admin.site.urls),
     # Patient portal (self-service, web)
     path("patient/", include("patient_portal.urls")),
