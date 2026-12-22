@@ -1,4 +1,5 @@
 import re
+from common.i18n import t
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.shortcuts import render, redirect
@@ -35,19 +36,19 @@ def owner_register(request):
         landmark = landmark[:128]
 
         if not full_name:
-            errors.append("Full name is required.")
+            errors.append(t("err.full_name"))
         if not email:
-            errors.append("Email is required.")
+            errors.append(t("err.email_required"))
         elif not EMAIL_RE.match(email):
-            errors.append("Enter a valid email address.")
+            errors.append(t("err.email_invalid"))
         if len(password) < 8:
-            errors.append("Password must be at least 8 characters.")
+            errors.append(t("err.pw_short"))
         if not facility_name:
-            errors.append("Facility name is required.")
+            errors.append(t("err.facility_name"))
         if email and EMAIL_RE.match(email):
             if (User.objects.filter(email__iexact=email).exists()
                     or User.objects.filter(username__iexact=email).exists()):
-                errors.append("This email is already registered.")
+                errors.append(t("err.email_exists"))
 
         if errors:
             return render(request, "staff/owner/register.html", {"errors": errors, "data": d})
@@ -160,19 +161,19 @@ def owner_personnel_new(request):
         password = d.get("password", "")
 
         if not full_name:
-            errors.append("Full name is required.")
+            errors.append(t("err.full_name"))
         if not email:
-            errors.append("Email is required.")
+            errors.append(t("err.email_required"))
         elif not EMAIL_RE.match(email):
-            errors.append("Enter a valid email address.")
+            errors.append(t("err.email_invalid"))
         if role not in ROLE_KEYS:
-            errors.append("Choose a valid role.")
+            errors.append(t("err.role_invalid"))
         if len(password) < 8:
-            errors.append("Password must be at least 8 characters.")
+            errors.append(t("err.pw_short"))
         if email and EMAIL_RE.match(email):
             if (User.objects.filter(email__iexact=email).exists()
                     or User.objects.filter(username__iexact=email).exists()):
-                errors.append("This email is already registered.")
+                errors.append(t("err.email_exists"))
 
         if errors:
             return render(
@@ -260,21 +261,21 @@ def owner_personnel_edit(request, staff_id):
         password = d.get("password", "")
 
         if not full_name:
-            errors.append("Full name is required.")
+            errors.append(t("err.full_name"))
         if not email:
-            errors.append("Email is required.")
+            errors.append(t("err.email_required"))
         elif not EMAIL_RE.match(email):
-            errors.append("Enter a valid email address.")
+            errors.append(t("err.email_invalid"))
         if not is_owner_row and role not in ROLE_KEYS:
-            errors.append("Choose a valid role.")
+            errors.append(t("err.role_invalid"))
         if password and len(password) < 8:
-            errors.append("Password must be at least 8 characters.")
+            errors.append(t("err.pw_short"))
         if email and EMAIL_RE.match(email):
             clash = User.objects.filter(
                 Q(email__iexact=email) | Q(username__iexact=email)
             ).exclude(pk=target.user.pk)
             if clash.exists():
-                errors.append("This email is already registered.")
+                errors.append(t("err.email_exists"))
 
         if errors:
             return render(request, "staff/owner/personnel_edit.html", {

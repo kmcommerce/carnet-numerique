@@ -2,6 +2,7 @@
 Patient web portal views.
 Session-based auth: on successful login, set request.session["patient_id"].
 """
+from common.i18n import t
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -46,19 +47,19 @@ def login_view(request):
             digits = digits[1:]
 
         if not digits or not password:
-            error = "Please enter both phone and password."
+            error = t("err.login_both")
         else:
             try:
                 patient = Patient.objects.get(phone=digits)
             except Patient.DoesNotExist:
                 patient = None
-                error = "Invalid phone or password."
+                error = t("err.login_invalid")
 
             if patient:
                 if not patient.portal_password_hash:
-                    error = "This account is not yet registered. Please sign up first."
+                    error = t("err.login_not_registered")
                 elif not patient.check_portal_password(password):
-                    error = "Invalid phone or password."
+                    error = t("err.login_invalid")
                 else:
                     request.session["patient_id"] = patient.id
                     return redirect("patient_portal:dashboard")
@@ -112,23 +113,23 @@ def signup_view(request):
             digits = digits[1:]
 
         if not digits or not password or not patient_code:
-            error = "Please fill in all fields."
+            error = t("err.fill_all")
         elif password != password2:
-            error = "Passwords do not match."
+            error = t("err.pw_mismatch")
         elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+            error = t("err.pw_short")
         else:
             try:
                 patient = Patient.objects.get(patient_code=patient_code)
             except Patient.DoesNotExist:
                 patient = None
-                error = "No patient found with that code. Check the code on your card."
+                error = t("err.signup_no_patient")
 
             if patient:
                 if patient.phone != digits:
-                    error = "Phone does not match our records for this patient. Visit the clinic to update your phone."
+                    error = t("err.signup_phone_mismatch")
                 elif patient.portal_password_hash:
-                    error = "This account is already registered. Try logging in."
+                    error = t("err.signup_already")
                 else:
                     # Set password and generate OTP
                     patient.set_portal_password(password)
@@ -168,9 +169,9 @@ def verify_otp_view(request):
         otp = (request.POST.get("otp") or "").strip()
 
         if not otp:
-            error = "Please enter the 6-digit code."
+            error = t("err.otp_required")
         elif not patient.verify_otp(otp):
-            error = "Invalid or expired code. Try again or resend."
+            error = t("err.otp_invalid_resend")
         else:
             # Success: clear OTP, mark session as logged in, remove signup flag
             patient.portal_otp_hash = ""
@@ -205,7 +206,7 @@ def resend_otp_view(request):
     send_sms(patient.phone, message)
 
     from django.contrib import messages
-    messages.info(request, "A new code has been sent to your phone.")
+    messages.info(request, t("msg.otp_sent"))
     return redirect("patient_portal:verify_otp")
 
 
@@ -253,7 +254,7 @@ def forgot_password_view(request):
             digits = digits[1:]
 
         if not digits:
-            error = "Please enter your phone number."
+            error = t("err.phone_required")
         else:
             try:
                 patient = Patient.objects.get(phone=digits)
@@ -302,13 +303,13 @@ def reset_password_view(request):
         password2 = request.POST.get("password2") or ""
 
         if not otp or not password:
-            error = "Please fill in all fields."
+            error = t("err.fill_all")
         elif password != password2:
-            error = "Passwords do not match."
+            error = t("err.pw_mismatch")
         elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+            error = t("err.pw_short")
         elif not patient.verify_otp(otp):
-            error = "Invalid or expired code."
+            error = t("err.otp_invalid")
         else:
             # Success: update password, clear OTP, set session
             patient.set_portal_password(password)
@@ -320,7 +321,7 @@ def reset_password_view(request):
             request.session["patient_id"] = patient.id
 
             from django.contrib import messages
-            messages.success(request, "Password reset. You are now logged in.")
+            messages.success(request, t("msg.reset_success"))
             return redirect("patient_portal:dashboard")
 
     return render(request, "patient_portal/reset_password.html", {
