@@ -26,7 +26,7 @@
                 </td>
                 <td>{% if p.phone_display %}{{ p.phone_display }}{% else %}—{% endif %}</td>
                 <td>{% if p.date_of_birth %}{{ p.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</td>
-                <td>{{ p.get_region_display|default:"—" }}</td>
+                <td>{% tr_choice "region" p.region "—" %}</td>
                 <td>
                     {% if p.consent_status == "given" %}
                         <span class="badge badge-ok">{% tr "table.consent_ok" %}</span>

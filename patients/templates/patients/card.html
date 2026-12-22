@@ -144,7 +144,7 @@
             <div class="name">{{ patient.last_name }} {{ patient.first_name }}</div>
             <div class="meta">
                 {% if patient.date_of_birth %}<strong>{% tr "card.dob" %}</strong> {{ patient.date_of_birth|date:"Y-m-d" }}<br>{% endif %}
-                {% if patient.get_sex_display %}<strong>{% tr "card.sex" %}</strong> {{ patient.get_sex_display }}<br>{% endif %}
+                {% if patient.get_sex_display %}<strong>{% tr "card.sex" %}</strong> {% tr_choice "sex" patient.sex %}<br>{% endif %}
                 {% if patient.phone_display %}<strong>{% tr "card.phone" %}</strong> {{ patient.phone_display }}{% endif %}
             </div>
         </div>

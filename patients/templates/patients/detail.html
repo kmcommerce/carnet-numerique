@@ -27,7 +27,7 @@
                 <dt>{% tr "detail.dob" %}</dt>
                 <dd>{% if patient.date_of_birth %}{{ patient.date_of_birth|date:"Y-m-d" }}{% else %}<span class="muted">—</span>{% endif %}</dd>
                 <dt>{% tr "detail.sex" %}</dt>
-                <dd>{{ patient.get_sex_display|default:"—" }}</dd>
+                <dd>{% tr_choice "sex" patient.sex "—" %}</dd>
                 <dt>{% tr "detail.phone" %}</dt>
                 <dd>{% if patient.phone_display %}{{ patient.phone_display }}{% else %}<span class="muted">—</span>{% endif %}</dd>
             </dl>
@@ -37,7 +37,7 @@
             <dl class="kv">
                 <dt>{% tr "detail.quartier" %}</dt><dd>{{ patient.quartier|default:"—" }}</dd>
                 <dt>{% tr "detail.city" %}</dt><dd>{{ patient.city|default:"—" }}</dd>
-                <dt>{% tr "detail.region" %}</dt><dd>{{ patient.get_region_display|default:"—" }}</dd>
+                <dt>{% tr "detail.region" %}</dt><dd>{% tr_choice "region" patient.region "—" %}</dd>
                 <dt>{% tr "detail.landmark" %}</dt><dd>{{ patient.landmark|default:"—" }}</dd>
             </dl>
         </div>
@@ -48,13 +48,13 @@
             {% elif patient.consent_status == "declined" %}
                 <div class="alert alert-error">
                     <strong>{% tr "detail.consent_declined" %}</strong>
-                    {% if patient.consent_cannot_reason %}{% tr "detail.reason" %} {{ patient.get_consent_cannot_reason_display }}.{% endif %}
+                    {% if patient.consent_cannot_reason %}{% tr "detail.reason" %} {% tr_choice "consent_reason" patient.consent_cannot_reason %}.{% endif %}
                     {% tr "detail.retained" %}
                 </div>
             {% else %}
                 <div class="alert alert-warning">
                     <strong>{% tr "detail.consent_pending" %}</strong>
-                    {% if patient.consent_cannot_reason %}— {{ patient.get_consent_cannot_reason_display }}{% endif %}.
+                    {% if patient.consent_cannot_reason %}— {% tr_choice "consent_reason" patient.consent_cannot_reason %}{% endif %}.
                     {% tr "detail.care_proceed" %}
                 </div>
                 <form method="post" action="/patients/{{ patient.id }}/consent/" style="margin-top:8px;">

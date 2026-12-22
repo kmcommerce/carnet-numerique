@@ -11,3 +11,10 @@ def t(key, **kwargs):
         except Exception:
             pass
     return s
+
+
+def tr_choice(group, value, default=""):
+    key = f"choice.{group}.{value}"
+    lang = (get_language() or "en").split("-")[0]
+    table = TRANSLATIONS.get(lang, {})
+    return table.get(key) or TRANSLATIONS.get("en", {}).get(key) or default or str(value)

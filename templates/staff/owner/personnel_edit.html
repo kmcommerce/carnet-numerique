@@ -35,7 +35,7 @@
     <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:target.user.email }}" required></label>
     <label>{% tr "owner.personnel_new_role" %}
       <select name="role" {% if is_owner_row %}disabled{% endif %}>
-        {% for k, label in roles %}<option value="{{ k }}" {% if data.role|default:target.role == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% for k, label in roles %}<option value="{{ k }}" {% if data.role|default:target.role == k %}selected{% endif %}>{% tr_choice "staff_role" k label %}</option>{% endfor %}
       </select>
     </label>
     <label>{% tr "owner.personnel_edit_password" %}<input name="password" type="password" minlength="8"></label>

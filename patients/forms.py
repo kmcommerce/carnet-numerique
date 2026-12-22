@@ -2,6 +2,7 @@ from django import forms
 from django.utils import timezone
 
 from .models import Patient
+from common.i18n import tr_choice
 from common.phone import normalize_phone
 
 
@@ -36,6 +37,20 @@ class PatientForm(forms.ModelForm):
     def __init__(self, *args, request_user=None, **kwargs):
         self._request_user = request_user
         super().__init__(*args, **kwargs)
+        for field_name, group in (
+            ("sex", "sex"),
+            ("consent_status", "consent_status"),
+            ("consent_cannot_reason", "consent_reason"),
+            ("region", "region"),
+        ):
+            field = self.fields.get(field_name)
+            if field is None:
+                continue
+            choices = list(field.choices)
+            field.choices = [
+                (value, label if value == "" else tr_choice(group, value, label))
+                for value, label in choices
+            ]
 
     def clean_phone(self):
         phone = (self.cleaned_data.get("phone") or "").strip()
