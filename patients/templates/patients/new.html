@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Register patient — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "reg.title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
 <div class="page-head">
     <div>
-        <h1>Register new patient</h1>
-        <p class="muted">A unique patient code will be assigned automatically.</p>
+        <h1>{% tr "reg.heading" %}</h1>
+        <p class="muted">{% tr "reg.lede" %}</p>
     </div>
     <div class="page-actions">
-        <a href="/" class="btn btn-secondary">← Cancel</a>
+        <a href="/" class="btn btn-secondary">{% tr "reg.cancel_back" %}</a>
     </div>
 </div>
 
@@ -19,15 +20,15 @@
         <div class="alert alert-error">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <h2>Identity</h2>
+    <h2>{% tr "reg.identity" %}</h2>
     <div class="form-grid-2">
         <div class="field">
-            <label for="{{ form.first_name.id_for_label }}">First name <span class="required">*</span></label>
+            <label for="{{ form.first_name.id_for_label }}">{% tr "reg.first_name" %} <span class="required">*</span></label>
             {{ form.first_name }}
             {% if form.first_name.errors %}<div class="error">{{ form.first_name.errors }}</div>{% endif %}
         </div>
         <div class="field">
-            <label for="{{ form.last_name.id_for_label }}">Last name <span class="required">*</span></label>
+            <label for="{{ form.last_name.id_for_label }}">{% tr "reg.last_name" %} <span class="required">*</span></label>
             {{ form.last_name }}
             {% if form.last_name.errors %}<div class="error">{{ form.last_name.errors }}</div>{% endif %}
         </div>
@@ -35,13 +36,13 @@
 
     <div class="form-grid-2">
         <div class="field">
-            <label for="{{ form.date_of_birth.id_for_label }}">Date of birth</label>
+            <label for="{{ form.date_of_birth.id_for_label }}">{% tr "reg.dob" %}</label>
             {{ form.date_of_birth }}
-            <div class="help">Optional.</div>
+            <div class="help">{% tr "reg.optional" %}</div>
             {% if form.date_of_birth.errors %}<div class="error">{{ form.date_of_birth.errors }}</div>{% endif %}
         </div>
         <div class="field">
-            <label>Sex</label>
+            <label>{% tr "reg.sex" %}</label>
             <div class="radio-group">
                 {% for choice in form.sex %}
                     <label class="radio-inline">{{ choice.tag }} {{ choice.choice_label }}</label>
@@ -53,53 +54,53 @@
 
     <div class="form-grid-2">
         <div class="field">
-            <label for="{{ form.phone.id_for_label }}">Phone</label>
+            <label for="{{ form.phone.id_for_label }}">{% tr "reg.phone" %}</label>
             {{ form.phone }}
-            <div class="help">Local (677 11 22 33) or international (+237…). Stored canonically.</div>
+            <div class="help">{% tr "reg.phone_help" %}</div>
             {% if form.phone.errors %}<div class="error">{{ form.phone.errors }}</div>{% endif %}
         </div>
         <div class="field">
-            <label for="{{ form.national_id.id_for_label }}">National ID (CNI)</label>
+            <label for="{{ form.national_id.id_for_label }}">{% tr "reg.national_id" %}</label>
             {{ form.national_id }}
-            <div class="help">Optional.</div>
+            <div class="help">{% tr "reg.optional" %}</div>
             {% if form.national_id.errors %}<div class="error">{{ form.national_id.errors }}</div>{% endif %}
         </div>
     </div>
 
-    <h2>Address</h2>
+    <h2>{% tr "reg.address" %}</h2>
     <div class="form-grid-2">
         <div class="field">
-            <label for="{{ form.quartier.id_for_label }}">Quartier</label>
+            <label for="{{ form.quartier.id_for_label }}">{% tr "reg.quartier" %}</label>
             {{ form.quartier }}
             {% if form.quartier.errors %}<div class="error">{{ form.quartier.errors }}</div>{% endif %}
         </div>
         <div class="field">
-            <label for="{{ form.city.id_for_label }}">City</label>
+            <label for="{{ form.city.id_for_label }}">{% tr "reg.city" %}</label>
             {{ form.city }}
             {% if form.city.errors %}<div class="error">{{ form.city.errors }}</div>{% endif %}
         </div>
     </div>
     <div class="form-grid-2">
         <div class="field">
-            <label for="{{ form.region.id_for_label }}">Region</label>
+            <label for="{{ form.region.id_for_label }}">{% tr "reg.region" %}</label>
             {{ form.region }}
             {% if form.region.errors %}<div class="error">{{ form.region.errors }}</div>{% endif %}
         </div>
         <div class="field">
-            <label for="{{ form.landmark.id_for_label }}">Landmark</label>
+            <label for="{{ form.landmark.id_for_label }}">{% tr "reg.landmark" %}</label>
             {{ form.landmark }}
             {% if form.landmark.errors %}<div class="error">{{ form.landmark.errors }}</div>{% endif %}
         </div>
     </div>
     <div class="field">
-        <label for="{{ form.address_notes.id_for_label }}">Address notes</label>
+        <label for="{{ form.address_notes.id_for_label }}">{% tr "reg.address_notes" %}</label>
         {{ form.address_notes }}
         {% if form.address_notes.errors %}<div class="error">{{ form.address_notes.errors }}</div>{% endif %}
     </div>
 
-    <h2>Consent</h2>
+    <h2>{% tr "reg.consent" %}</h2>
     <div class="field">
-        <label>Consent status <span class="required">*</span></label>
+        <label>{% tr "reg.consent_status" %} <span class="required">*</span></label>
         <div class="radio-group">
             {% for choice in form.consent_status %}
                 <label class="radio-inline">{{ choice.tag }} {{ choice.choice_label }}</label>
@@ -109,28 +110,28 @@
     </div>
 
     <div class="field">
-        <label for="{{ form.consent_cannot_reason.id_for_label }}">If Pending or Declined, why?</label>
+        <label for="{{ form.consent_cannot_reason.id_for_label }}">{% tr "reg.consent_reason" %}</label>
         {{ form.consent_cannot_reason }}
-        <div class="help">Required when consent is Pending or Declined.</div>
+        <div class="help">{% tr "reg.consent_reason_help" %}</div>
         {% if form.consent_cannot_reason.errors %}<div class="error">{{ form.consent_cannot_reason.errors }}</div>{% endif %}
     </div>
 
-    <h2>Data sharing (optional)</h2>
+    <h2>{% tr "reg.data_sharing" %}</h2>
     <div class="field">
         <label class="checkbox-inline">
             {{ form.data_sharing_consent }}
             <span>
-                Patient consents to anonymized data sharing for public health research.
-                <strong>This is separate from medical consent.</strong>
-                Their name, phone, and identifiers will never be shared.
+                {% tr "reg.data_sharing_text" %}
+                <strong>{% tr "reg.data_sharing_strong" %}</strong>
+                {% tr "reg.data_sharing_tail" %}
             </span>
         </label>
         {% if form.data_sharing_consent.errors %}<div class="error">{{ form.data_sharing_consent.errors }}</div>{% endif %}
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Register patient</button>
-        <a href="/" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">{% tr "reg.register_button" %}</button>
+        <a href="/" class="btn btn-secondary">{% tr "reg.cancel" %}</a>
     </div>
 </form>
 

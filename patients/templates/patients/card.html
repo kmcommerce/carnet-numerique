@@ -1,8 +1,9 @@
+{% load i18n_extras %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
     <meta charset="utf-8">
-    <title>Patient card — {{ patient.patient_code }}</title>
+    <title>{% tr "card.title" %} — {{ patient.patient_code }}</title>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -126,15 +127,15 @@
 <body>
 
 <div class="screen-controls">
-    Print this card on A4 paper and cut it out.
+    {% tr "card.instructions" %}
     <br>
-    <button onclick="window.print()">🖨 Print</button>
-    <a href="/patients/{{ patient.id }}/" class="back">← Back to patient</a>
+    <button onclick="window.print()">{% tr "card.print" %}</button>
+    <a href="/patients/{{ patient.id }}/" class="back">{% tr "card.back_patient" %}</a>
 </div>
 
 <div class="card">
     <div class="card-header">
-        <span>Carnet Numérique — Patient Card</span>
+        <span>{% tr "card.header" %}</span>
         <span class="code">{{ patient.patient_code }}</span>
     </div>
 
@@ -142,16 +143,16 @@
         <div>
             <div class="name">{{ patient.last_name }} {{ patient.first_name }}</div>
             <div class="meta">
-                {% if patient.date_of_birth %}<strong>DOB:</strong> {{ patient.date_of_birth|date:"Y-m-d" }}<br>{% endif %}
-                {% if patient.get_sex_display %}<strong>Sex:</strong> {{ patient.get_sex_display }}<br>{% endif %}
-                {% if patient.phone_display %}<strong>Phone:</strong> {{ patient.phone_display }}{% endif %}
+                {% if patient.date_of_birth %}<strong>{% tr "card.dob" %}</strong> {{ patient.date_of_birth|date:"Y-m-d" }}<br>{% endif %}
+                {% if patient.get_sex_display %}<strong>{% tr "card.sex" %}</strong> {{ patient.get_sex_display }}<br>{% endif %}
+                {% if patient.phone_display %}<strong>{% tr "card.phone" %}</strong> {{ patient.phone_display }}{% endif %}
             </div>
         </div>
-        <div class="hint">Show this card at any participating clinic.</div>
+        <div class="hint">{% tr "card.hint" %}</div>
     </div>
 
     <div class="card-qr">
-        <img src="{{ qr_data_uri }}" alt="QR">
+        <img src="{{ qr_data_uri }}" alt="{% tr 'card.title' %}">
     </div>
 </div>
 

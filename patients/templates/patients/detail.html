@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n_extras %}
 {% block title %}{{ patient.last_name }} {{ patient.first_name }} — Carnet Numérique{% endblock %}
 {% block content %}
 
@@ -7,77 +8,77 @@
         <h1>{{ patient.last_name }} {{ patient.first_name }}</h1>
         <p class="muted">
             <code>{{ patient.patient_code }}</code>
-            {% if patient.is_test_data %}<span class="badge badge-test">TEST DATA</span>{% endif %}
+            {% if patient.is_test_data %}<span class="badge badge-test">{% tr "detail.test_data" %}</span>{% endif %}
             {% if patient.national_id %} &middot; CNI: <code>{{ patient.national_id }}</code>{% endif %}
         </p>
     </div>
     <div class="page-actions">
-        <a href="/visits/new/?patient_id={{ patient.id }}" class="btn btn-primary">+ Add visit</a>
-        <a href="/patients/{{ patient.id }}/card/" class="btn btn-secondary" target="_blank">Print patient card</a>
-        <a href="/" class="btn btn-secondary">← Back to search</a>
+        <a href="/visits/new/?patient_id={{ patient.id }}" class="btn btn-primary">{% tr "detail.add_visit" %}</a>
+        <a href="/patients/{{ patient.id }}/card/" class="btn btn-secondary" target="_blank">{% tr "detail.print_card" %}</a>
+        <a href="/" class="btn btn-secondary">{% tr "detail.back_search" %}</a>
     </div>
 </div>
 
 <div class="grid-2">
     <div>
         <div class="card">
-            <h2>Demographics</h2>
+            <h2>{% tr "detail.demographics" %}</h2>
             <dl class="kv">
-                <dt>Date of birth</dt>
+                <dt>{% tr "detail.dob" %}</dt>
                 <dd>{% if patient.date_of_birth %}{{ patient.date_of_birth|date:"Y-m-d" }}{% else %}<span class="muted">—</span>{% endif %}</dd>
-                <dt>Sex</dt>
+                <dt>{% tr "detail.sex" %}</dt>
                 <dd>{{ patient.get_sex_display|default:"—" }}</dd>
-                <dt>Phone</dt>
+                <dt>{% tr "detail.phone" %}</dt>
                 <dd>{% if patient.phone_display %}{{ patient.phone_display }}{% else %}<span class="muted">—</span>{% endif %}</dd>
             </dl>
         </div>
         <div class="card">
-            <h2>Address</h2>
+            <h2>{% tr "detail.address" %}</h2>
             <dl class="kv">
-                <dt>Quartier</dt><dd>{{ patient.quartier|default:"—" }}</dd>
-                <dt>City</dt><dd>{{ patient.city|default:"—" }}</dd>
-                <dt>Region</dt><dd>{{ patient.get_region_display|default:"—" }}</dd>
-                <dt>Landmark</dt><dd>{{ patient.landmark|default:"—" }}</dd>
+                <dt>{% tr "detail.quartier" %}</dt><dd>{{ patient.quartier|default:"—" }}</dd>
+                <dt>{% tr "detail.city" %}</dt><dd>{{ patient.city|default:"—" }}</dd>
+                <dt>{% tr "detail.region" %}</dt><dd>{{ patient.get_region_display|default:"—" }}</dd>
+                <dt>{% tr "detail.landmark" %}</dt><dd>{{ patient.landmark|default:"—" }}</dd>
             </dl>
         </div>
         <div class="card">
-            <h2>Consent</h2>
+            <h2>{% tr "detail.consent" %}</h2>
             {% if patient.consent_status == "given" %}
-                <div class="alert alert-info">Consent recorded{% if patient.consent_date %} on {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
+                <div class="alert alert-info">{% tr "detail.consent_recorded" %}{% if patient.consent_date %} on {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
             {% elif patient.consent_status == "declined" %}
                 <div class="alert alert-error">
-                    <strong>Consent declined.</strong>
-                    {% if patient.consent_cannot_reason %}Reason: {{ patient.get_consent_cannot_reason_display }}.{% endif %}
-                    Record retained for legal/clinical reasons.
+                    <strong>{% tr "detail.consent_declined" %}</strong>
+                    {% if patient.consent_cannot_reason %}{% tr "detail.reason" %} {{ patient.get_consent_cannot_reason_display }}.{% endif %}
+                    {% tr "detail.retained" %}
                 </div>
             {% else %}
                 <div class="alert alert-warning">
-                    <strong>Consent pending</strong>
+                    <strong>{% tr "detail.consent_pending" %}</strong>
                     {% if patient.consent_cannot_reason %}— {{ patient.get_consent_cannot_reason_display }}{% endif %}.
-                    Care can proceed; document consent when possible.
+                    {% tr "detail.care_proceed" %}
                 </div>
                 <form method="post" action="/patients/{{ patient.id }}/consent/" style="margin-top:8px;">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-primary"
-                            onclick="return confirm('Confirm the patient has been informed and has given consent for digital record storage?');">
-                        ✓ Record consent
+                            onclick="return confirm('{% tr "detail.confirm_consent" %}');">
+                        {% tr "detail.record_consent" %}
                     </button>
                 </form>
             {% endif %}
         </div>
         <div class="card qr-card">
-            <h2>Patient QR</h2>
-            <img src="{{ qr_data_uri }}" alt="Patient QR code" width="180" height="180">
-            <p class="muted small">Show this QR at reception to check in.</p>
+            <h2>{% tr "detail.patient_qr" %}</h2>
+            <img src="{{ qr_data_uri }}" alt="{% tr 'detail.patient_qr' %}" width="180" height="180">
+            <p class="muted small">{% tr "detail.qr_help" %}</p>
             <p class="muted small"><code>{{ patient.qr_token }}</code></p>
         </div>
     </div>
     <div>
         <div class="card">
-            <h2>Visits <span class="muted">({{ visits|length }})</span></h2>
+            <h2>{% tr "detail.visits" %} <span class="muted">({{ visits|length }})</span></h2>
             {% if visits %}
                 <table class="data-table">
-                    <thead><tr><th>Date</th><th>Facility</th><th>Diagnosis</th></tr></thead>
+                    <thead><tr><th>{% tr "detail.date" %}</th><th>{% tr "detail.facility" %}</th><th>{% tr "detail.diagnosis" %}</th></tr></thead>
                     <tbody>
                         {% for v in visits %}
                             <tr><td>{{ v.visit_date|date:"Y-m-d H:i" }}</td><td>{{ v.facility.code }}</td><td>{{ v.diagnosis|default:"—"|truncatechars:60 }}</td></tr>
@@ -85,15 +86,15 @@
                     </tbody>
                 </table>
             {% else %}
-                <p class="muted">No visits recorded.</p>
-                <p><a href="/visits/new/?patient_id={{ patient.id }}" class="btn btn-primary">Record the first visit</a></p>
+                <p class="muted">{% tr "detail.no_visits" %}</p>
+                <p><a href="/visits/new/?patient_id={{ patient.id }}" class="btn btn-primary">{% tr "detail.record_first" %}</a></p>
             {% endif %}
         </div>
         <div class="card">
-            <h2>Recent prescriptions <span class="muted">({{ prescriptions|length }})</span></h2>
+            <h2>{% tr "detail.prescriptions" %} <span class="muted">({{ prescriptions|length }})</span></h2>
             {% if prescriptions %}
                 <table class="data-table">
-                    <thead><tr><th>Visit date</th><th>Drug</th><th>Dosage</th><th>Days</th></tr></thead>
+                    <thead><tr><th>{% tr "detail.visit_date" %}</th><th>{% tr "detail.drug" %}</th><th>{% tr "detail.dosage" %}</th><th>{% tr "detail.days" %}</th></tr></thead>
                     <tbody>
                         {% for p in prescriptions %}
                             <tr>
@@ -106,14 +107,14 @@
                     </tbody>
                 </table>
             {% else %}
-                <p class="muted">No prescriptions yet.</p>
+                <p class="muted">{% tr "detail.no_prescriptions" %}</p>
             {% endif %}
         </div>
         <div class="card">
-            <h2>Vaccinations <span class="muted">({{ vaccinations|length }})</span></h2>
+            <h2>{% tr "detail.vaccinations" %} <span class="muted">({{ vaccinations|length }})</span></h2>
             {% if vaccinations %}
                 <table class="data-table">
-                    <thead><tr><th>Date</th><th>Vaccine</th><th>Dose</th></tr></thead>
+                    <thead><tr><th>{% tr "detail.date" %}</th><th>{% tr "detail.vaccine" %}</th><th>{% tr "detail.dose" %}</th></tr></thead>
                     <tbody>
                         {% for v in vaccinations %}
                             <tr><td>{{ v.date_given|date:"Y-m-d" }}</td><td>{{ v.vaccine_name }}</td><td>{{ v.dose_number|default:"—" }}</td></tr>
@@ -121,7 +122,7 @@
                     </tbody>
                 </table>
             {% else %}
-                <p class="muted">No vaccinations recorded.</p>
+                <p class="muted">{% tr "detail.no_vaccinations" %}</p>
             {% endif %}
         </div>
     </div>

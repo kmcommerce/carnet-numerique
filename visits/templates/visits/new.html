@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Add visit — {{ patient.last_name }} {{ patient.first_name }}{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "visit.title" %} — {{ patient.last_name }} {{ patient.first_name }}{% endblock %}
 {% block content %}
 
 <div class="page-head">
     <div>
-        <h1>Record a visit</h1>
+        <h1>{% tr "visit.heading" %}</h1>
         <p class="muted">
-            For <strong>{{ patient.last_name }} {{ patient.first_name }}</strong>
+            {% tr "visit.for" %} <strong>{{ patient.last_name }} {{ patient.first_name }}</strong>
             <code>{{ patient.patient_code }}</code>
         </p>
     </div>
     <div class="page-actions">
-        <a href="/patients/{{ patient.id }}/" class="btn btn-secondary">← Cancel</a>
+        <a href="/patients/{{ patient.id }}/" class="btn btn-secondary">{% tr "visit.cancel_back" %}</a>
     </div>
 </div>
 
@@ -20,7 +21,7 @@
 
     {% if form.facility.errors %}
         <div class="alert alert-error">
-            <strong>⚠️ Cannot record visit.</strong>
+            <strong>{% tr "visit.cannot_record" %}</strong>
             {% for error in form.facility.errors %}{{ error }}{% endfor %}
         </div>
     {% endif %}
@@ -32,35 +33,35 @@
         </div>
     {% endif %}
 
-    <h2>Visit details</h2>
+    <h2>{% tr "visit.details" %}</h2>
     <div class="form-grid-2">
         <div class="field">
-            <label for="{{ form.facility.id_for_label }}">Facility</label>
+            <label for="{{ form.facility.id_for_label }}">{% tr "visit.facility" %}</label>
             {{ form.facility }}
             {% if form.facility.errors %}<div class="error">{{ form.facility.errors }}</div>{% endif %}
         </div>
         <div class="field">
-            <label for="{{ form.visit_date.id_for_label }}">Date and time</label>
+            <label for="{{ form.visit_date.id_for_label }}">{% tr "visit.datetime" %}</label>
             {{ form.visit_date }}
             {% if form.visit_date.errors %}<div class="error">{{ form.visit_date.errors }}</div>{% endif %}
         </div>
     </div>
 
     <div class="field">
-        <label for="{{ form.notes.id_for_label }}">Notes</label>
+        <label for="{{ form.notes.id_for_label }}">{% tr "visit.notes" %}</label>
         {{ form.notes }}
-        <div class="help">Symptoms, observations, context.</div>
+        <div class="help">{% tr "visit.notes_help" %}</div>
         {% if form.notes.errors %}<div class="error">{{ form.notes.errors }}</div>{% endif %}
     </div>
 
     <div class="field">
-        <label for="{{ form.diagnosis.id_for_label }}">Diagnosis</label>
+        <label for="{{ form.diagnosis.id_for_label }}">{% tr "visit.diagnosis" %}</label>
         {{ form.diagnosis }}
         {% if form.diagnosis.errors %}<div class="error">{{ form.diagnosis.errors }}</div>{% endif %}
     </div>
 
-    <h2>Prescriptions</h2>
-    <p class="muted small">Fill as many rows as needed. Empty rows are ignored. Leave all blank for a consultation with no prescription.</p>
+    <h2>{% tr "visit.prescriptions" %}</h2>
+    <p class="muted small">{% tr "visit.prescriptions_help" %}</p>
 
     {{ formset.management_form }}
 
@@ -70,20 +71,20 @@
                 {{ pform.id }}
                 <div class="form-grid-4">
                     <div class="field">
-                        <label>Drug</label>
+                        <label>{% tr "visit.drug" %}</label>
                         {{ pform.drug_name }}
                         {% if pform.drug_name.errors %}<div class="error">{{ pform.drug_name.errors }}</div>{% endif %}
                     </div>
                     <div class="field">
-                        <label>Dosage</label>
+                        <label>{% tr "visit.dosage" %}</label>
                         {{ pform.dosage }}
                     </div>
                     <div class="field">
-                        <label>Days</label>
+                        <label>{% tr "visit.days" %}</label>
                         {{ pform.duration_days }}
                     </div>
                     <div class="field">
-                        <label>Notes</label>
+                        <label>{% tr "visit.notes_short" %}</label>
                         {{ pform.notes }}
                     </div>
                 </div>
@@ -91,21 +92,21 @@
         {% endfor %}
     </div>
 
-    <button type="button" class="btn btn-secondary" id="add-row">+ Add another drug</button>
+    <button type="button" class="btn btn-secondary" id="add-row">{% tr "visit.add_drug" %}</button>
 
     <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Save visit</button>
-        <a href="/patients/{{ patient.id }}/" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">{% tr "visit.save" %}</button>
+        <a href="/patients/{{ patient.id }}/" class="btn btn-secondary">{% tr "visit.cancel" %}</a>
     </div>
 </form>
 
 <template id="empty-form-template">
     <div class="formset-row">
         <div class="form-grid-4">
-            <div class="field"><label>Drug</label><input type="text" name="prescriptions-__prefix__-drug_name" id="id_prescriptions-__prefix__-drug_name" placeholder="e.g. 'Paracetamol'"></div>
-            <div class="field"><label>Dosage</label><input type="text" name="prescriptions-__prefix__-dosage" id="id_prescriptions-__prefix__-dosage" placeholder="e.g. '500mg 3x/day'"></div>
-            <div class="field"><label>Days</label><input type="number" name="prescriptions-__prefix__-duration_days" id="id_prescriptions-__prefix__-duration_days" min="1" placeholder="days"></div>
-            <div class="field"><label>Notes</label><input type="text" name="prescriptions-__prefix__-notes" id="id_prescriptions-__prefix__-notes" placeholder="optional"></div>
+            <div class="field"><label>{% tr "visit.drug" %}</label><input type="text" name="prescriptions-__prefix__-drug_name" id="id_prescriptions-__prefix__-drug_name" placeholder="{% tr 'visit.placeholder_drug' %}"></div>
+            <div class="field"><label>{% tr "visit.dosage" %}</label><input type="text" name="prescriptions-__prefix__-dosage" id="id_prescriptions-__prefix__-dosage" placeholder="{% tr 'visit.placeholder_dosage' %}"></div>
+            <div class="field"><label>{% tr "visit.days" %}</label><input type="number" name="prescriptions-__prefix__-duration_days" id="id_prescriptions-__prefix__-duration_days" min="1" placeholder="{% tr 'visit.placeholder_days' %}"></div>
+            <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="prescriptions-__prefix__-notes" id="id_prescriptions-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
             <input type="hidden" name="prescriptions-__prefix__-id" id="id_prescriptions-__prefix__-id">
         </div>
     </div>

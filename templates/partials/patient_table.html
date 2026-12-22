@@ -1,12 +1,13 @@
+{% load i18n_extras %}
 <table class="data-table">
     <thead>
         <tr>
-            <th>Patient code</th>
-            <th>Name</th>
-            <th>Phone</th>
-            <th>Date of birth</th>
-            <th>Region</th>
-            <th>Consent</th>
+            <th>{% tr "table.patient_code" %}</th>
+            <th>{% tr "table.name" %}</th>
+            <th>{% tr "table.phone" %}</th>
+            <th>{% tr "table.dob" %}</th>
+            <th>{% tr "table.region" %}</th>
+            <th>{% tr "table.consent" %}</th>
             <th></th>
         </tr>
     </thead>
@@ -15,7 +16,7 @@
             <tr>
                 <td>
                     <code>{{ p.patient_code }}</code>
-                    {% if p.is_test_data %}<span class="badge badge-test" title="Test data">TEST</span>{% endif %}
+                    {% if p.is_test_data %}<span class="badge badge-test" title="{% tr 'table.test_title' %}">{% tr "table.test" %}</span>{% endif %}
                 </td>
                 <td>
                     <div class="name-cell">
@@ -28,16 +29,16 @@
                 <td>{{ p.get_region_display|default:"—" }}</td>
                 <td>
                     {% if p.consent_status == "given" %}
-                        <span class="badge badge-ok">✓ Consent OK</span>
+                        <span class="badge badge-ok">{% tr "table.consent_ok" %}</span>
                     {% elif p.consent_status == "declined" %}
-                        <span class="badge badge-declined">✕ Declined</span>
+                        <span class="badge badge-declined">{% tr "table.consent_declined" %}</span>
                     {% else %}
-                        <span class="badge badge-warning">⚠ Pending</span>
+                        <span class="badge badge-warning">{% tr "table.consent_pending" %}</span>
                     {% endif %}
                 </td>
                 <td style="white-space:nowrap">
-                    <a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">Open →</a>
-                    <a href="/patient/" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" title="Open patient portal (share code {{ p.patient_code }})">Portal ↗</a>
+                    <a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">{% tr "table.open" %}</a>
+                    <a href="/patient/" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" title="{% tr 'table.portal_title' %} {{ p.patient_code }})">{% tr "table.portal" %}</a>
                 </td>
             </tr>
         {% endfor %}

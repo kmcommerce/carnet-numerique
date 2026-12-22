@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
+from common.i18n import t
 from django.shortcuts import get_object_or_404, redirect, render
 
 from audit.models import AuditLog
@@ -132,7 +133,7 @@ def patient_new(request):
             audit(request, AuditLog.Action.CREATE, patient=patient, description=f"register {patient.patient_code}")
             messages.success(
                 request,
-                f"Patient {patient.last_name} {patient.first_name} registered — code {patient.patient_code}.",
+                t("msg.patient_registered", last=patient.last_name, first=patient.first_name, code=patient.patient_code),
             )
             return redirect("patient_detail", patient_id=patient.id)
     else:
@@ -144,7 +145,7 @@ def patient_new(request):
 def visit_new(request):
     patient_id = request.GET.get("patient_id") or request.POST.get("patient_id")
     if not patient_id:
-        messages.error(request, "No patient specified. Search a patient first.")
+        messages.error(request, t("msg.no_patient_specified"))
         return redirect("home")
     patient = get_object_or_404(Patient, pk=patient_id)
 
@@ -164,7 +165,7 @@ def visit_new(request):
                   description=f"create visit #{visit.id}")
             messages.success(
                 request,
-                f"Visit recorded for {patient.last_name} {patient.first_name}.",
+                t("msg.visit_recorded", last=patient.last_name, first=patient.first_name),
             )
             return redirect("patient_detail", patient_id=patient.id)
     else:
@@ -183,7 +184,7 @@ def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
     if request.method != "POST":
-        messages.error(request, "Consent must be recorded via the form.")
+        messages.error(request, t("msg.consent_via_form"))
         return redirect("patient_detail", patient_id=patient_id)
 
     patient = get_object_or_404(Patient, pk=patient_id)
@@ -195,10 +196,10 @@ def patient_record_consent(request, patient_id):
         audit(request, AuditLog.Action.UPDATE, patient=patient, description="consent recorded")
         messages.success(
             request,
-            f"Consent recorded for {patient.last_name} {patient.first_name} on {patient.consent_date}.",
+            t("msg.consent_recorded", last=patient.last_name, first=patient.first_name, date=patient.consent_date),
         )
     else:
-        messages.info(request, "Consent was already recorded.")
+        messages.info(request, t("msg.consent_already"))
     return redirect("patient_detail", patient_id=patient.id)
 
 
