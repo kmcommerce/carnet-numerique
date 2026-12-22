@@ -1,4 +1,5 @@
 {% load static %}
+{% load i18n_extras %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -12,15 +13,15 @@
         <a href="/" class="brand">📋 Carnet Numérique</a>
         {% if user.is_authenticated %}
             <nav class="app-nav">
-                <a href="/">Home</a>
-                <a href="/patients/new/">Register Patient</a>
-                <a href="/visits/new/">Add Visit</a>
-                <a href="/about/">About</a>
-                <a href="/patient/" target="_blank" rel="noopener">Patient Portal ↗</a>
+                <a href="/">{% tr "nav.home" %}</a>
+                <a href="/patients/new/">{% tr "nav.register_patient" %}</a>
+                <a href="/visits/new/">{% tr "nav.add_visit" %}</a>
+                <a href="/about/">{% tr "nav.about" %}</a>
+                <a href="/patient/" target="_blank" rel="noopener">{% tr "nav.patient_portal" %}</a>
                 <span class="user">
                     {{ user.get_full_name|default:user.username }}
                     &middot;
-                    <form method="post" action="/logout/" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">Log out</button></form>
+                    <form method="post" action="/logout/" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">{% tr "nav.logout" %}</button></form>
                 </span>
             </nav>
         {% endif %}
@@ -39,7 +40,7 @@
     </main>
 
     <footer class="app-footer">
-        Carnet Numérique &middot; Digital patient records &middot; v1.0 &middot; Made in Cameroon
+        {% tr "footer.text" %}
     </footer>
 </body>
 </html>

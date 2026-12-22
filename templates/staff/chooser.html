@@ -1,9 +1,10 @@
+{% load i18n_extras %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Staff · Carnet Numérique</title>
+<title>{% tr "staff.chooser_title" %} · Carnet Numérique</title>
 <style>
   body{margin:0;background:#F7FAF8;color:#0E1F1A;font:18px/1.6 system-ui,sans-serif}
   main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
@@ -16,37 +17,29 @@
   a.card small{color:#4B5F59;font-size:15px}
   .cta{margin-top:auto;display:inline-flex;min-height:48px;align-items:center;
     padding:12px 20px;border-radius:10px;background:#0B6E5B;color:#fff;font-weight:600;width:fit-content}
-  .back{display:inline-block;margin-bottom:16px;color:#4B5F59;font-size:15px}
+  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:16px;
+    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
   :focus-visible{outline:3px solid #0E1F1A;outline-offset:2px}
-
-  .back, a.back { color:#1D5FA8 !important; background:#E8F0FA; border:1px solid #B7CDEB; border-radius:10px; padding:8px 14px; min-height:44px; display:inline-flex; align-items:center; font-weight:600; text-decoration:none; margin-bottom:12px; }
+  @media (max-width:520px){a.card{padding:20px}}
 </style>
 </head>
 <body>
 <main>
-  <a class="back" href="/">← Back</a>
-  <h1>Staff portal</h1>
-  <p class="lede">Choose how you’re joining.</p>
+  <a class="back" href="/">{% tr "common.back_home" %}</a>
+  <h1>{% tr "staff.chooser_title" %}</h1>
+  <p class="lede">{% tr "staff.chooser_lede" %}</p>
   <div class="cards">
     <a class="card" href="/staff/owner/">
-      <strong>Facility owner</strong>
-      <small>Register your facility and add personnel.</small>
-      <span class="cta">Continue as owner →</span>
+      <strong>{% tr "staff.owner_title" %}</strong>
+      <small>{% tr "staff.owner_desc" %}</small>
+      <span class="cta">{% tr "staff.owner_cta" %}</span>
     </a>
     <a class="card" href="/staff/personnel/">
-      <strong>Personnel</strong>
-      <small>Select your facility and sign in.</small>
-      <span class="cta">Continue as personnel →</span>
+      <strong>{% tr "staff.personnel_title" %}</strong>
+      <small>{% tr "staff.personnel_desc" %}</small>
+      <span class="cta">{% tr "staff.personnel_cta" %}</span>
     </a>
   </div>
 </main>
-
-<style>
-  a.back, .back {
-    color:#1D5FA8 !important; background:#E8F0FA !important; border:1px solid #B7CDEB !important;
-    border-radius:10px !important; padding:8px 14px !important; min-height:44px;
-    display:inline-flex; align-items:center; font-weight:600; text-decoration:none;
-  }
-</style>
 </body>
 </html>
