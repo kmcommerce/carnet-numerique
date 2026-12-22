@@ -1,9 +1,10 @@
 {% extends "patient_portal/base.html" %}
-{% block title %}Log in — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "patient.login_title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 <div class="auth-card">
-    <h1>Welcome</h1>
-    <p class="subtitle">Log in to see your medical record.</p>
+    <h1>{% tr "patient.login_heading" %}</h1>
+    <p class="subtitle">{% tr "patient.login_subtitle" %}</p>
 
     {% if error %}
         <div class="alert alert-error">{{ error }}</div>
@@ -12,24 +13,24 @@
     <form method="post">
         {% csrf_token %}
         <div class="field">
-            <label for="phone">Phone number</label>
+            <label for="phone">{% tr "patient.phone_label" %}</label>
             <input type="tel" name="phone" id="phone" value="{{ phone_value }}"
                    placeholder="677 12 34 56" autofocus required>
-            <div class="help">Your 9-digit Cameroon number.</div>
+            <div class="help">{% tr "patient.phone_help" %}</div>
         </div>
         <div class="field">
-            <label for="password">Password</label>
+            <label for="password">{% tr "patient.password_label" %}</label>
             <input type="password" name="password" id="password" required>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+        <button type="submit" class="btn btn-primary btn-block">{% tr "patient.login_button" %}</button>
     </form>
 
     <p style="text-align:center; margin-top:16px;">
-        <a href="/patient/forgot-password/" class="muted small">Forgot your password?</a>
+        <a href="/patient/forgot-password/" class="muted small">{% tr "patient.forgot_link" %}</a>
     </p>
     <p style="text-align:center; margin-top:8px;">
-        <span class="muted small">New here?</span>
-        <a href="/patient/signup/" class="small">Sign up with your patient code</a>
+        <span class="muted small">{% tr "patient.new_here" %}</span>
+        <a href="/patient/signup/" class="small">{% tr "patient.signup_link" %}</a>
     </p>
 </div>
 {% endblock %}

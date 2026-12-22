@@ -1,42 +1,43 @@
 {% extends "patient_portal/base.html" %}
-{% block title %}My record — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "patient.record_title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
 <div class="hero">
-    <h1>Hello, {{ patient.first_name }}</h1>
+    <h1>{% tr "patient.hello" %} {{ patient.first_name }}</h1>
     <div class="date">
-        Patient code: <strong>{{ patient.patient_code }}</strong>
+        {% tr "patient.code_prefix" %} <strong>{{ patient.patient_code }}</strong>
     </div>
 </div>
 
 <div class="card" style="text-align: center;">
-    <h2 style="text-align: center;">Your QR code</h2>
-    <img src="{{ qr_data_uri }}" alt="Your QR code" width="220" height="220"
+    <h2 style="text-align: center;">{% tr "patient.qr_heading" %}</h2>
+    <img src="{{ qr_data_uri }}" alt="{% tr 'patient.qr_heading' %}" width="220" height="220"
          style="image-rendering: pixelated; border: 1px solid var(--border); padding: 8px; border-radius: 8px; background: #fff;">
     <p class="muted small" style="margin-top: 12px;">
-        Show this at the clinic reception to check in.
+        {% tr "patient.qr_help" %}
     </p>
     <p style="margin-top: 12px;">
-        <a href="/patient/qr/" class="btn btn-primary">Show full screen</a>
+        <a href="/patient/qr/" class="btn btn-primary">{% tr "patient.show_fullscreen" %}</a>
     </p>
 </div>
 
 <div class="card">
-    <h2>Your information</h2>
+    <h2>{% tr "patient.info_heading" %}</h2>
     <dl class="kv">
-        <dt>Full name</dt>
+        <dt>{% tr "patient.full_name" %}</dt>
         <dd>{{ patient.first_name }} {{ patient.last_name }}</dd>
-        <dt>Phone</dt>
+        <dt>{% tr "patient.phone_field" %}</dt>
         <dd>{{ patient.phone_display|default:"—" }}</dd>
-        <dt>Date of birth</dt>
+        <dt>{% tr "patient.dob" %}</dt>
         <dd>{% if patient.date_of_birth %}{{ patient.date_of_birth|date:"F j, Y" }}{% else %}—{% endif %}</dd>
-        <dt>Consent</dt>
-        <dd>{{ patient.consent_label }}</dd>
+        <dt>{% tr "patient.consent" %}</dt>
+        <dd>{% if patient.consent_status == "given" %}{% tr "patient.consent_given" %}{% elif patient.consent_status == "declined" %}{% tr "patient.consent_declined" %}{% else %}{% tr "patient.consent_pending" %}{% endif %}</dd>
     </dl>
 </div>
 
 <div class="card">
-    <h2>Visits <span class="muted">({{ visits|length }})</span></h2>
+    <h2>{% tr "patient.visits_heading" %} <span class="muted">({{ visits|length }})</span></h2>
     {% if visits %}
         {% for v in visits %}
             <div style="padding: 14px 0; border-bottom: 1px solid var(--border);">
@@ -48,12 +49,12 @@
                 </div>
                 {% if v.diagnosis %}
                     <div style="margin-top: 8px;">
-                        <strong>Diagnosis:</strong> {{ v.diagnosis }}
+                        <strong>{% tr "patient.diagnosis_label" %}</strong> {{ v.diagnosis }}
                     </div>
                 {% endif %}
                 {% if v.prescriptions.all %}
                     <div style="margin-top: 8px;" class="small">
-                        <strong>Medicines:</strong>
+                        <strong>{% tr "patient.medicines_label" %}</strong>
                         {% for p in v.prescriptions.all %}
                             {{ p.drug_name }}{% if p.dosage %} ({{ p.dosage }}){% endif %}{% if not forloop.last %}, {% endif %}
                         {% endfor %}
@@ -64,49 +65,49 @@
     {% else %}
         <div class="empty-state">
             <div class="icon">📋</div>
-            <p>No visits recorded yet.</p>
-            <p class="small muted">When you visit a clinic, your visit will appear here.</p>
+            <p>{% tr "patient.no_visits" %}</p>
+            <p class="small muted">{% tr "patient.no_visits_help" %}</p>
         </div>
     {% endif %}
 </div>
 
 <div class="card">
-    <h2>Recent medicines <span class="muted">({{ prescriptions|length }})</span></h2>
+    <h2>{% tr "patient.medicines_heading" %} <span class="muted">({{ prescriptions|length }})</span></h2>
     {% if prescriptions %}
         {% for p in prescriptions %}
             <div style="padding: 10px 0; border-bottom: 1px solid var(--border);">
                 <div style="font-weight: 600;">{{ p.drug_name }}</div>
                 <div class="muted small">
                     {% if p.dosage %}{{ p.dosage }}{% endif %}
-                    {% if p.duration_days %} &middot; {{ p.duration_days }} days{% endif %}
-                    &middot; Prescribed {{ p.visit.visit_date|date:"M j, Y" }}
+                    {% if p.duration_days %} &middot; {{ p.duration_days }} {% tr "patient.days" %}{% endif %}
+                    &middot; {% tr "patient.prescribed" %} {{ p.visit.visit_date|date:"M j, Y" }}
                 </div>
             </div>
         {% endfor %}
     {% else %}
         <div class="empty-state">
             <div class="icon">💊</div>
-            <p>No medicines prescribed yet.</p>
+            <p>{% tr "patient.no_medicines" %}</p>
         </div>
     {% endif %}
 </div>
 
 <div class="card">
-    <h2>Vaccinations <span class="muted">({{ vaccinations|length }})</span></h2>
+    <h2>{% tr "patient.vaccinations_heading" %} <span class="muted">({{ vaccinations|length }})</span></h2>
     {% if vaccinations %}
         {% for v in vaccinations %}
             <div style="padding: 10px 0; border-bottom: 1px solid var(--border);">
                 <div style="font-weight: 600;">{{ v.vaccine_name }}</div>
                 <div class="muted small">
                     {{ v.date_given|date:"F j, Y" }}
-                    {% if v.dose_number %} &middot; Dose {{ v.dose_number }}{% endif %}
+                    {% if v.dose_number %} &middot; {% tr "patient.dose" %} {{ v.dose_number }}{% endif %}
                 </div>
             </div>
         {% endfor %}
     {% else %}
         <div class="empty-state">
             <div class="icon">💉</div>
-            <p>No vaccinations recorded yet.</p>
+            <p>{% tr "patient.no_vaccinations" %}</p>
         </div>
     {% endif %}
 </div>

@@ -1,16 +1,17 @@
 {% extends "patient_portal/base.html" %}
-{% block title %}My QR code — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "patient.qr_title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
 <div class="card" style="text-align: center; padding: 40px 20px;">
-    <h1 style="margin-top: 0;">Your QR code</h1>
-    <p class="muted" style="margin-bottom: 24px;">Show this at the clinic reception to check in.</p>
+    <h1 style="margin-top: 0;">{% tr "patient.qr_heading" %}</h1>
+    <p class="muted" style="margin-bottom: 24px;">{% tr "patient.qr_help" %}</p>
 
-    <img src="{{ qr_data_uri }}" alt="Your QR code" width="320" height="320"
+    <img src="{{ qr_data_uri }}" alt="{% tr 'patient.qr_heading' %}" width="320" height="320"
          style="image-rendering: pixelated; border: 2px solid var(--border); padding: 12px; border-radius: 12px; background: #fff;">
 
     <div style="margin-top: 24px;">
-        <div class="muted small">Patient code</div>
+        <div class="muted small">{% tr "patient.code_label" %}</div>
         <div style="font-size: 24px; font-weight: 700; letter-spacing: 1px; color: var(--primary-dark); margin-top: 4px;">
             {{ patient.patient_code }}
         </div>
@@ -21,7 +22,7 @@
     </div>
 
     <p style="margin-top: 32px;">
-        <a href="/patient/" class="btn btn-secondary">← Back to my record</a>
+        <a href="/patient/" class="btn btn-secondary">{% tr "patient.back_to_record" %}</a>
     </p>
 </div>
 

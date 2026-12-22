@@ -1,9 +1,10 @@
 {% extends "patient_portal/base.html" %}
-{% block title %}Sign up — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "patient.signup_title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 <div class="auth-card">
-    <h1>Create your account</h1>
-    <p class="subtitle">Use the patient code on your clinic card. We'll send a verification code by SMS.</p>
+    <h1>{% tr "patient.signup_heading" %}</h1>
+    <p class="subtitle">{% tr "patient.signup_subtitle" %}</p>
 
     {% if error %}
         <div class="alert alert-error">{{ error }}</div>
@@ -12,36 +13,36 @@
     <form method="post">
         {% csrf_token %}
         <div class="field">
-            <label for="phone">Phone number <span class="required">*</span></label>
+            <label for="phone">{% tr "patient.phone_label" %} <span class="required">*</span></label>
             <input type="tel" name="phone" id="phone" value="{{ phone_value }}"
                    placeholder="677 12 34 56" autofocus required>
-            <div class="help">The phone number you gave at the clinic.</div>
+            <div class="help">{% tr "patient.signup_phone_help" %}</div>
         </div>
 
         <div class="field">
-            <label for="patient_code">Patient code <span class="required">*</span></label>
+            <label for="patient_code">{% tr "patient.patient_code_label" %} <span class="required">*</span></label>
             <input type="text" name="patient_code" id="patient_code" value="{{ code_value }}"
                    placeholder="CM-2026-XXXXX" required>
-            <div class="help">Printed on your Carnet Numérique card.</div>
+            <div class="help">{% tr "patient.signup_code_help" %}</div>
         </div>
 
         <div class="field">
-            <label for="password">Password <span class="required">*</span></label>
+            <label for="password">{% tr "patient.password_label" %} <span class="required">*</span></label>
             <input type="password" name="password" id="password" required minlength="8">
-            <div class="help">At least 8 characters.</div>
+            <div class="help">{% tr "patient.password_help" %}</div>
         </div>
 
         <div class="field">
-            <label for="password2">Confirm password <span class="required">*</span></label>
+            <label for="password2">{% tr "patient.password2_label" %} <span class="required">*</span></label>
             <input type="password" name="password2" id="password2" required minlength="8">
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Create account & send code</button>
+        <button type="submit" class="btn btn-primary btn-block">{% tr "patient.signup_button" %}</button>
     </form>
 
     <p style="text-align:center; margin-top:16px;">
-        <span class="muted small">Already registered?</span>
-        <a href="/patient/login/" class="small">Log in</a>
+        <span class="muted small">{% tr "patient.already_registered" %}</span>
+        <a href="/patient/login/" class="small">{% tr "patient.login_button" %}</a>
     </p>
 </div>
 {% endblock %}

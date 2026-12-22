@@ -1,11 +1,12 @@
 {% extends "patient_portal/base.html" %}
-{% block title %}Verify code — Carnet Numérique{% endblock %}
+{% load i18n_extras %}
+{% block title %}{% tr "patient.verify_title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 <div class="auth-card">
-    <h1>Enter the code</h1>
+    <h1>{% tr "patient.verify_heading" %}</h1>
     <p class="subtitle">
-        We sent a 6-digit code to <strong>{{ patient.phone_display }}</strong>.
-        Enter it below to activate your account.
+        {% tr "patient.verify_subtitle_before" %} <strong>{{ patient.phone_display }}</strong>.
+        {% tr "patient.verify_subtitle_after" %}
     </p>
 
     {% if error %}
@@ -15,18 +16,18 @@
     <form method="post">
         {% csrf_token %}
         <div class="field">
-            <label for="otp">6-digit code</label>
+            <label for="otp">{% tr "patient.otp_label" %}</label>
             <input type="text" name="otp" id="otp" autofocus required
                    inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
                    placeholder="123456"
                    style="font-size: 24px; letter-spacing: 8px; text-align: center;">
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Verify</button>
+        <button type="submit" class="btn btn-primary btn-block">{% tr "patient.verify_button" %}</button>
     </form>
 
     <form method="post" action="/patient/resend-otp/" style="margin-top: 16px;">
         {% csrf_token %}
-        <button type="submit" class="btn btn-secondary btn-block">Resend code</button>
+        <button type="submit" class="btn btn-secondary btn-block">{% tr "patient.resend_button" %}</button>
     </form>
 </div>
 {% endblock %}
