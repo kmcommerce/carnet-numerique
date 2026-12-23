@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: carnet
+          POSTGRES_USER: carnet
+          POSTGRES_PASSWORD: carnet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U carnet"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-secret-key-not-for-production
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      POSTGRES_DB: carnet
+      POSTGRES_USER: carnet
+      POSTGRES_PASSWORD: carnet
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      SECURE_SSL_REDIRECT: "False"
+      SECURE_COOKIES: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Django checks
+        run: python manage.py check
+      - name: Run tests
+        run: python manage.py test common.tests facilities.tests patients.tests common.test_backup common.test_translations -v 1
