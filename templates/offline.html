@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline — Carnet Numérique</title>
+<style>
+  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:18px/1.6 system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  main{max-width:420px;padding:24px;text-align:center}
+  h1{font-size:26px;margin:0 0 8px}
+  p{color:#4B5F59}
+  button{min-height:48px;padding:12px 20px;border:0;border-radius:10px;background:#0B6E5B;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+  a{color:#1D5FA8}
+</style>
+</head>
+<body>
+<main>
+  <h1>You are offline</h1>
+  <p>No internet connection. When connectivity returns, reload to continue. Offline form submissions are queued and synced automatically.</p>
+  <p><button onclick="location.reload()">Retry</button></p>
+  <p><a href="/">Back to home</a></p>
+</main>
+<script>
+  window.addEventListener("online", function () { location.reload(); });
+</script>
+</body>
+</html>

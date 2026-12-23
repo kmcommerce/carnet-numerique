@@ -35,3 +35,32 @@ class LanguageGateTests(TestCase):
     def test_admin_portal_not_gated(self):
         r = self.client.get("/admin-portal/login/")
         self.assertNotIn("/language/", r.get("Location", ""))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0)
+class OfflineShellTests(TestCase):
+    def test_healthz(self):
+        r = self.client.get("/healthz/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.content.decode().strip(), "ok")
+
+    def test_service_worker(self):
+        r = self.client.get("/sw.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r["Content-Type"].startswith("application/javascript"))
+        self.assertEqual(r["Service-Worker-Allowed"], "/")
+
+    def test_manifest(self):
+        r = self.client.get("/manifest.webmanifest")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("application/manifest+json", r["Content-Type"])
+
+    def test_offline_page(self):
+        r = self.client.get("/offline/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "You are offline")
+
+    def test_shell_assets_not_language_gated(self):
+        for path in ("/healthz/", "/sw.js", "/manifest.webmanifest", "/offline/"):
+            r = self.client.get(path)
+            self.assertNotEqual(r.status_code, 302, path)

@@ -17,8 +17,12 @@ from config.views import (
 from analytics import api_views as analytics_api
 
 
-from .views import landing_view, language_select, set_language_simple, staff_chooser
+from .views import healthz, service_worker, web_manifest, offline_page, landing_view, language_select, set_language_simple, staff_chooser
 urlpatterns = [
+    path("healthz/", healthz, name="healthz"),
+    path("sw.js", service_worker, name="service_worker"),
+    path("manifest.webmanifest", web_manifest, name="web_manifest"),
+    path("offline/", offline_page, name="offline_page"),
     path("language/", language_select, name="language_select"),
     path("language/<str:code>/", set_language_simple, name="set_language_simple"),
     path("admin/", admin.site.urls),
