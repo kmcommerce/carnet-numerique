@@ -1,4 +1,10 @@
-TRANSLATIONS = {
+"""
+Translation tables for Carnet Numérique.
+
+UI_TRANSLATIONS: web/app screens — full French with accents.
+SMS_TRANSLATIONS: SMS/OTP templates — strict ASCII, straight apostrophes, <= 160 chars after code substitution.
+"""
+UI_TRANSLATIONS = {
     "en": {
         "nav.home": "Home",
         "nav.register_patient": "Register Patient",
@@ -297,30 +303,6 @@ TRANSLATIONS = {
         "visit.placeholder_dosage": "e.g. '500mg 3x/day'",
         "visit.placeholder_days": "days",
         "visit.placeholder_optional": "optional",
-        "err.login_both": "Veuillez saisir votre téléphone et votre mot de passe.",
-        "err.login_invalid": "Téléphone ou mot de passe invalide.",
-        "err.login_not_registered": "Ce compte n'est pas encore inscrit. Veuillez d'abord créer un compte.",
-        "err.fill_all": "Veuillez remplir tous les champs.",
-        "err.pw_mismatch": "Les mots de passe ne correspondent pas.",
-        "err.pw_short": "Le mot de passe doit contenir au moins 8 caractères.",
-        "err.signup_no_patient": "Aucun patient trouvé avec ce code. Vérifiez le code sur votre carte.",
-        "err.signup_phone_mismatch": "Le téléphone ne correspond pas à nos dossiers pour ce patient. Visitez la clinique pour mettre à jour votre téléphone.",
-        "err.signup_already": "Ce compte est déjà inscrit. Essayez de vous connecter.",
-        "err.otp_required": "Veuillez saisir le code à 6 chiffres.",
-        "err.otp_invalid_resend": "Code invalide ou expiré. Réessayez ou renvoyez le code.",
-        "msg.otp_sent": "Un nouveau code a été envoyé sur votre téléphone.",
-        "err.phone_required": "Veuillez saisir votre numéro de téléphone.",
-        "err.otp_invalid": "Code invalide ou expiré.",
-        "msg.reset_success": "Mot de passe réinitialisé. Vous êtes maintenant connecté.",
-        "err.full_name": "Le nom complet est requis.",
-        "err.email_required": "L'e-mail est requis.",
-        "err.email_invalid": "Saisissez une adresse e-mail valide.",
-        "err.email_exists": "Cet e-mail est déjà enregistré.",
-        "err.facility_name": "Le nom de l'établissement est requis.",
-        "err.role_invalid": "Choisissez un rôle valide.",
-        "msg.no_patient_specified": "Aucun patient spécifié. Recherchez d'abord un patient.",
-        "msg.consent_via_form": "Le consentement doit être enregistré via le formulaire.",
-        "msg.consent_already": "Le consentement a déjà été enregistré.",
         "err.login_both": "Please enter both phone and password.",
         "err.login_invalid": "Invalid phone or password.",
         "err.login_not_registered": "This account is not yet registered. Please sign up first.",
@@ -425,6 +407,8 @@ TRANSLATIONS = {
         "owner.remove": "Remove",
         "owner.edit": "Edit",
         "owner.disabled": "disabled",
+        "detail.consent_on": "on",
+        "staff.home.examples_or": "or",
     },
     "fr": {
         "nav.home": "Accueil",
@@ -466,7 +450,7 @@ TRANSLATIONS = {
         "about.engagement_p": "Ce Carnet Numérique est conçu comme une solution d'intérêt général, gratuite pour les patients et les formations sanitaires. Nous nous engageons à placer la confidentialité, la sécurité et la protection des données médicales au cœur de son fonctionnement.",
         "about.tagline": "Carnet Numérique : votre historique médical vous accompagne, partout.",
         "staff.chooser_title": "Portail du personnel",
-        "staff.chooser_lede": "Choisissez comment vous rejoindre.",
+        "staff.chooser_lede": "Choisissez votre type d'accès.",
         "staff.owner_title": "Responsable d'établissement",
         "staff.owner_desc": "Enregistrez votre établissement et ajoutez le personnel.",
         "staff.owner_cta": "Continuer comme responsable →",
@@ -608,16 +592,6 @@ TRANSLATIONS = {
         "choice.staff_role.midwife": "Sage-femme",
         "choice.staff_role.receptionist": "Réceptionniste",
         "choice.staff_role.other": "Autre",
-        "choice.region.AD": "Adamaoua",
-        "choice.region.CE": "Centre",
-        "choice.region.EN": "Extrême-Nord",
-        "choice.region.ES": "Est",
-        "choice.region.LT": "Littoral",
-        "choice.region.NO": "Nord",
-        "choice.region.NW": "Nord-Ouest",
-        "choice.region.OU": "Ouest",
-        "choice.region.SU": "Sud",
-        "choice.region.SW": "Sud-Ouest",
         "table.patient_code": "Code patient",
         "table.name": "Nom",
         "table.phone": "Téléphone",
@@ -823,7 +797,7 @@ TRANSLATIONS = {
         "owner.dashboard_add": "+ Ajouter du personnel",
         "owner.dashboard_approved": "Approuvé",
         "owner.dashboard_pending": "En attente d'approbation",
-        "owner.dashboard_pending_warn": "En attente d'approbation par l'administrateur — la connexion du personnel est bloquée jusqu'à l'approbation.",
+        "owner.dashboard_pending_warn": "En attente d'approbation par l'administrateur — la connexion du personnel reste bloquée jusqu'à validation.",
         "owner.dashboard_no_personnel": "Aucun personnel pour le moment. Ajoutez le premier membre.",
         "owner.dashboard_empty": "Aucun personnel pour le moment. Ajoutez le premier membre.",
         "owner.personnel_new_title": "Ajouter du personnel",
@@ -838,5 +812,28 @@ TRANSLATIONS = {
         "owner.remove": "Supprimer",
         "owner.edit": "Modifier",
         "owner.disabled": "désactivé",
+        "detail.consent_on": "le",
+        "staff.home.examples_or": "ou",
     },
+}
+
+# SMS / OTP templates: strict ASCII, straight apostrophes, <= 160 chars after code insertion.
+SMS_TRANSLATIONS = {
+    "en": {
+        "sms_otp_code": "Carnet Numerique: your code is %(code)s. Valid 10 min. Do not share.",
+        "sms_otp_reset": "Carnet Numerique: password reset code %(code)s. Valid 10 min. Do not share.",
+        "sms_otp_signup": "Carnet Numerique: account verification code %(code)s. Valid 10 min.",
+        "sms_otp_resend": "Carnet Numerique: new code %(code)s. Valid 10 min.",
+    },
+    "fr": {
+        "sms_otp_code": "Carnet Numerique: votre code est %(code)s. Valable 10 min. Ne le partagez pas.",
+        "sms_otp_reset": "Carnet Numerique: code de reinitialisation %(code)s. Valable 10 min. Ne le partagez pas.",
+        "sms_otp_signup": "Carnet Numerique: code de verification %(code)s. Valable 10 min.",
+        "sms_otp_resend": "Carnet Numerique: nouveau code %(code)s. Valable 10 min.",
+    },
+}
+
+TRANSLATIONS = {
+    lang: {**UI_TRANSLATIONS[lang], **SMS_TRANSLATIONS[lang]}
+    for lang in ("en", "fr")
 }
