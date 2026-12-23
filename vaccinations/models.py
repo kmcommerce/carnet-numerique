@@ -5,6 +5,13 @@ from django.db import models
 class Vaccination(models.Model):
     """A vaccine given to a patient (not tied to a visit)."""
 
+    visit = models.ForeignKey(
+        "visits.Visit",
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="vaccinations",
+        help_text="Visit during which the vaccine was given (optional).",
+    )
     patient = models.ForeignKey(
         "patients.Patient",
         on_delete=models.PROTECT,

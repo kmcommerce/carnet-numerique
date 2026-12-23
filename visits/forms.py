@@ -3,7 +3,9 @@ from django.forms import inlineformset_factory
 from django.utils import timezone
 
 from facilities.models import Facility
+from labs.models import LabResult
 from prescriptions.models import Prescription
+from vaccinations.models import Vaccination
 
 from .models import Visit
 
@@ -76,6 +78,52 @@ PrescriptionFormSet = inlineformset_factory(
     Prescription,
     form=PrescriptionForm,
     extra=2,
+    can_delete=False,
+    min_num=0,
+    validate_min=False,
+)
+
+
+class LabResultForm(forms.ModelForm):
+    class Meta:
+        model = LabResult
+        fields = ("test_name", "result_value", "unit", "result_date", "notes")
+        widgets = {
+            "test_name": forms.TextInput(attrs={"placeholder": "e.g. 'Hemoglobin'"}),
+            "result_value": forms.TextInput(attrs={"placeholder": "e.g. '12.5'"}),
+            "unit": forms.TextInput(attrs={"placeholder": "e.g. 'g/dL'"}),
+            "result_date": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "notes": forms.TextInput(attrs={"placeholder": "optional"}),
+        }
+
+
+class VaccinationForm(forms.ModelForm):
+    class Meta:
+        model = Vaccination
+        fields = ("vaccine_name", "date_given", "dose_number", "notes")
+        widgets = {
+            "vaccine_name": forms.TextInput(attrs={"placeholder": "e.g. 'BCG'"}),
+            "date_given": forms.DateInput(attrs={"type": "date"}),
+            "dose_number": forms.NumberInput(attrs={"min": 1, "placeholder": "dose"}),
+            "notes": forms.TextInput(attrs={"placeholder": "optional"}),
+        }
+
+
+LabResultFormSet = inlineformset_factory(
+    Visit,
+    LabResult,
+    form=LabResultForm,
+    extra=1,
+    can_delete=False,
+    min_num=0,
+    validate_min=False,
+)
+
+VaccinationFormSet = inlineformset_factory(
+    Visit,
+    Vaccination,
+    form=VaccinationForm,
+    extra=1,
     can_delete=False,
     min_num=0,
     validate_min=False,

@@ -249,3 +249,106 @@ class PatientSyncTests(APITestCase):
         b = r.content.decode()
         self.assertIn('id="patient-form"', b)
         self.assertIn("js/patient-offline", b)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0)
+class VisitNestedSyncTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="vns", password="x")
+        self.facility = Facility.objects.create(
+            name="VNS Clinic", code="VNS-1", phone="", quartier="", city="",
+            region="CE", is_active=True, approved_at=timezone.now(),
+        )
+        Staff.objects.create(user=self.user, full_name="VNS Staff",
+                             facility=self.facility, role="nurse")
+        self.patient = Patient.objects.create(
+            first_name="VNS", last_name="Patient", phone="699001111",
+            consent_status="given",
+        )
+
+    def test_nested_labs_and_vaccinations_created(self):
+        from labs.models import LabResult
+        from vaccinations.models import Vaccination
+        self.client.force_authenticate(self.user)
+        uid = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+        r = self.client.post("/api/v1/sync/", {
+            "items": [{
+                "type": "visit",
+                "client_uuid": uid,
+                "payload": {
+                    "patient_id": self.patient.id,
+                    "facility_id": self.facility.id,
+                    "visit_date": timezone.now().isoformat(),
+                    "notes": "nested", "diagnosis": "Checkup",
+                    "prescriptions": [],
+                    "lab_results": [
+                        {"test_name": "Hemoglobin", "result_value": "12.5", "unit": "g/dL", "notes": ""}
+                    ],
+                    "vaccinations": [
+                        {"vaccine_name": "BCG", "date_given": "2026-12-23",
+                         "dose_number": 1, "notes": ""}
+                    ],
+                }
+            }]
+        }, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["results"][0]["status"], "created")
+        visit = Visit.objects.get(client_uuid=uid)
+        self.assertEqual(LabResult.objects.filter(visit=visit).count(), 1)
+        self.assertEqual(LabResult.objects.get(visit=visit).test_name, "Hemoglobin")
+        self.assertEqual(Vaccination.objects.filter(visit=visit).count(), 1)
+        v = Vaccination.objects.get(visit=visit)
+        self.assertEqual(v.vaccine_name, "BCG")
+        self.assertEqual(v.patient_id, self.patient.id)
+
+    def test_replay_does_not_duplicate_nested(self):
+        from labs.models import LabResult
+        from vaccinations.models import Vaccination
+        self.client.force_authenticate(self.user)
+        uid = "ffffffff-ffff-ffff-ffff-ffffffffffff"
+        payload = {"items": [{
+            "type": "visit", "client_uuid": uid,
+            "payload": {
+                "patient_id": self.patient.id,
+                "facility_id": self.facility.id,
+                "visit_date": timezone.now().isoformat(),
+                "notes": "", "diagnosis": "",
+                "prescriptions": [],
+                "lab_results": [{"test_name": "Glucose", "result_value": "5.5"}],
+                "vaccinations": [{"vaccine_name": "Polio", "date_given": "2026-12-23"}],
+            }
+        }]}
+        r1 = self.client.post("/api/v1/sync/", payload, format="json")
+        r2 = self.client.post("/api/v1/sync/", payload, format="json")
+        self.assertEqual(r1.data["results"][0]["status"], "created")
+        self.assertEqual(r2.data["results"][0]["status"], "replayed")
+        visit = Visit.objects.get(client_uuid=uid)
+        self.assertEqual(Visit.objects.filter(client_uuid=uid).count(), 1)
+        self.assertEqual(LabResult.objects.filter(visit=visit).count(), 1)
+        self.assertEqual(Vaccination.objects.filter(visit=visit).count(), 1)
+
+    def test_visit_read_includes_vaccinations(self):
+        from vaccinations.models import Vaccination
+        self.client.force_authenticate(self.user)
+        visit = Visit.objects.create(
+            patient=self.patient, facility=self.facility, staff=self.user,
+            visit_date=timezone.now(), notes="", diagnosis="",
+        )
+        Vaccination.objects.create(
+            patient=self.patient, visit=visit,
+            vaccine_name="Measles", date_given=timezone.now().date(),
+        )
+        r = self.client.get(f"/api/v1/visits/{visit.id}/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.data.get("vaccinations", [])), 1)
+        self.assertEqual(r.data["vaccinations"][0]["vaccine_name"], "Measles")
+
+    def test_visit_form_has_lab_and_vacc_formsets(self):
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.user)
+        r = self.client.get(f"/visits/new/?patient_id={self.patient.id}")
+        b = r.content.decode()
+        self.assertIn('data-formset="lab_results"', b)
+        self.assertIn('data-formset="vaccinations"', b)
+        self.assertIn('id_lab_results-TOTAL_FORMS', b)
+        self.assertIn('id_vaccinations-TOTAL_FORMS', b)

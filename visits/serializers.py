@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from labs.serializers import LabResultWriteSerializer
+from vaccinations.serializers import VaccinationWriteSerializer
 from .models import Visit
 
 
@@ -11,6 +13,7 @@ class VisitReadSerializer(serializers.ModelSerializer):
     staff_name = serializers.SerializerMethodField()
     prescriptions = serializers.SerializerMethodField()
     lab_results = serializers.SerializerMethodField()
+    vaccinations = serializers.SerializerMethodField()
 
     class Meta:
         model = Visit
@@ -19,7 +22,7 @@ class VisitReadSerializer(serializers.ModelSerializer):
             "facility_id", "facility_name", "facility_code",
             "staff_id", "staff_name",
             "visit_date", "notes", "diagnosis",
-            "prescriptions", "lab_results",
+            "prescriptions", "lab_results", "vaccinations",
             "is_test_data", "created_at", "updated_at",
         )
         read_only_fields = fields
@@ -45,6 +48,18 @@ class VisitReadSerializer(serializers.ModelSerializer):
                 "notes": p.notes,
             }
             for p in obj.prescriptions.all()
+        ]
+
+    def get_vaccinations(self, obj):
+        return [
+            {
+                "id": v.id,
+                "vaccine_name": v.vaccine_name,
+                "date_given": v.date_given.isoformat() if v.date_given else None,
+                "dose_number": v.dose_number,
+                "notes": v.notes,
+            }
+            for v in obj.vaccinations.all()
         ]
 
     def get_lab_results(self, obj):
@@ -77,3 +92,5 @@ class VisitWriteSerializer(serializers.Serializer):
     notes = serializers.CharField(allow_blank=True, default="")
     diagnosis = serializers.CharField(allow_blank=True, default="")
     prescriptions = PrescriptionWriteSerializer(many=True, required=False, default=list)
+    lab_results = LabResultWriteSerializer(many=True, required=False, default=list)
+    vaccinations = VaccinationWriteSerializer(many=True, required=False, default=list)

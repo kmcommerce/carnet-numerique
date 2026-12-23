@@ -13,6 +13,7 @@ from prescriptions.models import Prescription
 
 from .models import Visit
 from common.idempotency import extract_client_uuid
+from .services import create_visit_idempotent
 from .serializers import VisitReadSerializer, VisitWriteSerializer
 
 
@@ -63,55 +64,22 @@ class VisitViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
-        """Atomic create of Visit + nested Prescriptions. Staff = logged-in user."""
+        """Idempotent create via shared service (labs + vaccinations nested)."""
         client_uuid = extract_client_uuid(request)
-        if client_uuid is not None:
-            existing = Visit.objects.filter(client_uuid=client_uuid).first()
-            if existing is not None:
-                return Response(
-                    VisitReadSerializer(existing).data,
-                    status=status.HTTP_200_OK,
-                    headers={"X-Idempotent-Replay": "true"},
-                )
+        result = create_visit_idempotent(request.user, request.data, client_uuid=client_uuid)
 
-        write = VisitWriteSerializer(data=request.data)
-        write.is_valid(raise_exception=True)
-        data = write.validated_data
-
-        patient = get_object_or_404(Patient, pk=data["patient_id"])
-        facility = get_object_or_404(Facility, pk=data["facility_id"])
-
-        if not facility.is_active:
+        if result["status"] == "replayed":
             return Response(
-                {"detail": "This facility is not yet approved for visit recording. "
-                           "Please contact the administrator."},
-                status=status.HTTP_403_FORBIDDEN,
+                VisitReadSerializer(result["visit"]).data,
+                status=status.HTTP_200_OK,
+                headers={"X-Idempotent-Replay": "true"},
             )
+        if result["status"] == "error":
+            code = result.get("http_status", status.HTTP_400_BAD_REQUEST)
+            return Response(result["errors"], status=code)
 
-        with transaction.atomic():
-            visit = Visit.objects.create(
-                client_uuid=client_uuid,
-                patient=patient,
-                facility=facility,
-                staff=request.user,
-                visit_date=data["visit_date"],
-                notes=data.get("notes", ""),
-                diagnosis=data.get("diagnosis", ""),
-                is_test_data=patient.is_test_data or facility.is_test_data,
-            )
-            for p in data.get("prescriptions", []) or []:
-                Prescription.objects.create(
-                    visit=visit,
-                    drug_name=p["drug_name"],
-                    dosage=p.get("dosage", ""),
-                    duration_days=p.get("duration_days"),
-                    notes=p.get("notes", ""),
-                    is_test_data=visit.is_test_data,
-                )
-
-        # Return the rich read serializer so the client gets patient/facility names back
-        read = VisitReadSerializer(visit)
-        return Response(read.data, status=status.HTTP_201_CREATED)
+        return Response(VisitReadSerializer(result["visit"]).data,
+                        status=status.HTTP_201_CREATED)
 
     def update(self, request, *args, **kwargs):
         # Medical records are append-only. Amend by creating a new visit, not editing this one.

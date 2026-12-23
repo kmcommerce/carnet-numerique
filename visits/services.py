@@ -3,7 +3,9 @@ from django.db import IntegrityError, transaction
 from accounts.models import Staff
 from facilities.models import Facility
 from patients.models import Patient
+from labs.models import LabResult
 from prescriptions.models import Prescription
+from vaccinations.models import Vaccination
 
 from .models import Visit
 from .serializers import VisitWriteSerializer
@@ -36,7 +38,8 @@ def create_visit_idempotent(user, payload, client_uuid=None):
 
     if not facility.is_active:
         return {"status": "error", "visit": None,
-                "errors": {"facility_id": ["This facility is not yet approved for visit recording."]}}
+                "errors": {"facility_id": ["This facility is not yet approved for visit recording."]},
+                "http_status": 403}
 
     staff_row = (
         Staff.objects.filter(user=user).select_related("facility").first()
@@ -44,7 +47,8 @@ def create_visit_idempotent(user, payload, client_uuid=None):
     )
     if staff_row and staff_row.facility_id and facility.id != staff_row.facility_id:
         return {"status": "error", "visit": None,
-                "errors": {"facility_id": ["You can only record visits for your own facility."]}}
+                "errors": {"facility_id": ["You can only record visits for your own facility."]},
+                "http_status": 403}
 
     try:
         with transaction.atomic():
@@ -65,6 +69,26 @@ def create_visit_idempotent(user, payload, client_uuid=None):
                     dosage=p.get("dosage", ""),
                     duration_days=p.get("duration_days"),
                     notes=p.get("notes", ""),
+                    is_test_data=visit.is_test_data,
+                )
+            for lab in data.get("lab_results", []) or []:
+                LabResult.objects.create(
+                    visit=visit,
+                    test_name=lab["test_name"],
+                    result_value=lab.get("result_value", ""),
+                    unit=lab.get("unit", ""),
+                    result_date=lab.get("result_date"),
+                    notes=lab.get("notes", ""),
+                    is_test_data=visit.is_test_data,
+                )
+            for vacc in data.get("vaccinations", []) or []:
+                Vaccination.objects.create(
+                    visit=visit,
+                    patient=patient,
+                    vaccine_name=vacc["vaccine_name"],
+                    date_given=vacc["date_given"],
+                    dose_number=vacc.get("dose_number"),
+                    notes=vacc.get("notes", ""),
                     is_test_data=visit.is_test_data,
                 )
     except IntegrityError:
