@@ -5,10 +5,20 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from visits.services import create_visit_idempotent
+from patients.serializers import PatientSerializer
+from patients.services import create_patient_idempotent
 from visits.serializers import VisitReadSerializer
+from visits.services import create_visit_idempotent
 
-HANDLERS = {"visit": create_visit_idempotent}
+HANDLERS = {
+    "visit": create_visit_idempotent,
+    "patient": create_patient_idempotent,
+}
+
+RESULT_SERIALIZERS = {
+    "visit": (VisitReadSerializer, "visit"),
+    "patient": (PatientSerializer, "patient"),
+}
 
 
 @api_view(["POST"])
@@ -55,11 +65,12 @@ def _process_item(user, item):
         return {"client_uuid": str(client_uuid), "type": item_type,
                 "status": "error", "errors": result["errors"]}
 
-    visit = result["visit"]
+    serializer_cls, key = RESULT_SERIALIZERS[item_type]
+    obj = result[key]
     return {
         "client_uuid": str(client_uuid),
         "type": item_type,
         "status": result["status"],
-        "id": visit.id,
-        "data": VisitReadSerializer(visit).data,
+        "id": obj.id,
+        "data": serializer_cls(obj).data,
     }
