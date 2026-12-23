@@ -128,4 +128,11 @@
     </div>
 </div>
 
+<script>
+window.addEventListener("load", function () {
+  if (window.CarnetCache && CarnetCache.capturePatientSnapshot) {
+    CarnetCache.capturePatientSnapshot({{ patient.id }}).catch(function () {});
+  }
+});
+</script>
 {% endblock %}

@@ -1,0 +1,35 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cached patients — Carnet Numérique</title>
+<style>
+  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
+  h1{font-size:24px;margin:8px 0}
+  h2{font-size:18px;margin:0 0 8px}
+  .card{background:#fff;border:1px solid #DCE5E1;border-radius:12px;padding:16px;margin:12px 0}
+  .banner{background:#FEF3C7;color:#B45309;border:1px solid #F5D08A;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+  .muted{color:#4B5F59}
+  .small{font-size:13px}
+  .strong{font-weight:600}
+  .kv dt{font-size:12px;color:#4B5F59;margin-top:8px}
+  .kv dd{margin:0}
+  .item{padding:10px 0;border-bottom:1px solid #DCE5E1}
+  .item:last-child{border-bottom:0}
+  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin:4px 0 8px;
+    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
+  a.row{display:flex;flex-direction:column;padding:10px 0;text-decoration:none;color:inherit;border-bottom:1px solid #DCE5E1}
+  a.row:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<main id="offline-content">
+  <p class="muted">Loading cached records…</p>
+</main>
+<script src="{% static 'js/read-cache.js' %}"></script>
+<script src="{% static 'js/offline-reader.js' %}"></script>
+</body>
+</html>

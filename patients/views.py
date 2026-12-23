@@ -92,3 +92,29 @@ class PatientViewSet(viewsets.ModelViewSet):
         serializer.save(client_uuid=client_uuid)
         headers = self.get_success_headers(serializer.data)
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+
+    @action(detail=True, methods=["get"], url_path="snapshot")
+    def snapshot(self, request, pk=None):
+        """Read-only snapshot for offline patient cache: patient + visits + vaccinations."""
+        from visits.models import Visit
+        from visits.serializers import VisitReadSerializer
+        from vaccinations.models import Vaccination
+
+        patient = self.get_object()
+        visits = (
+            Visit.objects.filter(patient=patient)
+            .select_related("facility", "staff")
+            .prefetch_related("prescriptions", "lab_results")
+            .order_by("-visit_date")[:30]
+        )
+        vaccinations = (
+            Vaccination.objects.filter(patient=patient)
+            .order_by("-date_given")
+            .values("id", "vaccine_name", "date_given", "dose_number")
+        )
+        return Response({
+            "patient": PatientSerializer(patient).data,
+            "visits": VisitReadSerializer(visits, many=True).data,
+            "vaccinations": list(vaccinations),
+        })

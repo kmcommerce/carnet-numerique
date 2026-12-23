@@ -63,19 +63,28 @@ if ("serviceWorker" in navigator) {
 {% if user.is_authenticated %}
 <script src="{% static 'js/outbox.js' %}"></script>
 <script src="{% static 'js/offline-sync.js' %}"></script>
+<script src="{% static 'js/read-cache.js' %}"></script>
 <script>
 (function () {
   var f = document.getElementById("logout-form");
-  if (!f || !window.CarnetOutbox || !CarnetOutbox.isAvailable()) return;
+  if (!f) return;
   f.addEventListener("submit", function (ev) {
+    var hasOutbox = window.CarnetOutbox && CarnetOutbox.isAvailable && CarnetOutbox.isAvailable();
+    var hasCache = window.CarnetCache && CarnetCache.isAvailable && CarnetCache.isAvailable();
+    if (!hasOutbox && !hasCache) return;
     ev.preventDefault();
-    CarnetOutbox.listPending().then(function (pending) {
-      if (pending.length > 0) {
-        if (!window.confirm("You have " + pending.length + " queued item(s) that have not synced. Logging out will discard them. Continue?")) return Promise.reject("cancel");
-      }
-      return CarnetOutbox.clear();
-    }).then(function () { HTMLFormElement.prototype.submit.call(f); })
-      .catch(function (e) { if (e !== "cancel") HTMLFormElement.prototype.submit.call(f); });
+    var chain = Promise.resolve();
+    if (hasOutbox) {
+      chain = chain.then(function () { return CarnetOutbox.listPending(); }).then(function (pending) {
+        if (pending.length > 0) {
+          if (!window.confirm("You have " + pending.length + " queued item(s) that have not synced. Logging out will discard them. Continue?")) return Promise.reject("cancel");
+        }
+        return CarnetOutbox.clear();
+      });
+    }
+    if (hasCache) chain = chain.then(function () { return CarnetCache.clear(); });
+    chain.then(function () { HTMLFormElement.prototype.submit.call(f); })
+         .catch(function (e) { if (e !== "cancel") HTMLFormElement.prototype.submit.call(f); });
   });
 })();
 </script>
