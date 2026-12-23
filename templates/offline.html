@@ -1,9 +1,10 @@
+{% load i18n_extras %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Offline — Carnet Numérique</title>
+<title>{% tr "offline.page.title" %} — Carnet Numérique</title>
 <style>
   body{margin:0;background:#F7FAF8;color:#0E1F1A;font:18px/1.6 system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
   main{max-width:420px;padding:24px;text-align:center}
@@ -15,11 +16,11 @@
 </head>
 <body>
 <main>
-  <h1>You are offline</h1>
-  <p>No internet connection. When connectivity returns, reload to continue. Offline form submissions are queued and synced automatically.</p>
-  <p><button onclick="location.reload()">Retry</button></p>
-  <p><a href="/offline/patient/">View cached patient records</a></p>
-  <p><a href="/">Back to home</a></p>
+  <h1>{% tr "offline.page.heading" %}</h1>
+  <p>{% tr "offline.page.body" %}</p>
+  <p><button onclick="location.reload()">{% tr "offline.page.retry" %}</button></p>
+  <p><a href="/offline/patient/">{% tr "offline.page.cached_link" %}</a></p>
+  <p><a href="/">{% tr "offline.page.back_home" %}</a></p>
 </main>
 <script>
   window.addEventListener("online", function () { location.reload(); });
