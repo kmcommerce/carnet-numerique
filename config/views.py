@@ -1,4 +1,6 @@
 from datetime import date
+from django.conf import settings
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -278,7 +280,7 @@ def contact_view(request):
 
     return render(request, "contact.html")
 
-from django.shortcuts import render, redirect
+from urllib.parse import urlparse
 
 def landing_view(request):
     if request.user.is_authenticated:
@@ -288,36 +290,28 @@ def landing_view(request):
 def staff_chooser(request):
     return render(request, "staff/chooser.html")
 
-def staff_stub(request, role):
-    return render(request, "staff/stub.html", {"role": role})
-
-
-from urllib.parse import urlparse
-from django.conf import settings as _settings
-from django.shortcuts import render as _render, redirect as _redirect
-from django.utils.http import url_has_allowed_host_and_scheme
 
 
 def language_select(request):
     next_url = request.GET.get("next") or "/"
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         next_url = "/"
-    return _render(request, "language_select.html", {"next": next_url})
+    return render(request, "language_select.html", {"next": next_url})
 
 
 def set_language_simple(request, code):
-    langs = dict(_settings.LANGUAGES)
+    langs = dict(settings.LANGUAGES)
     if code not in langs:
-        code = _settings.LANGUAGE_CODE
+        code = settings.LANGUAGE_CODE
     next_url = request.GET.get("next") or request.META.get("HTTP_REFERER") or "/"
     parsed = urlparse(next_url)
     if parsed.netloc and parsed.netloc != request.get_host():
         next_url = "/"
     elif not parsed.netloc and not next_url.startswith("/"):
         next_url = "/"
-    response = _redirect(next_url)
+    response = redirect(next_url)
     response.set_cookie(
-        _settings.LANGUAGE_COOKIE_NAME,
+        settings.LANGUAGE_COOKIE_NAME,
         code,
         max_age=365 * 24 * 60 * 60,
         samesite="Lax",
