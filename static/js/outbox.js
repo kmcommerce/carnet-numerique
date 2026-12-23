@@ -2,7 +2,7 @@
   "use strict";
 
   var DB_NAME = "carnet-outbox";
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
   var STORE = "outbox";
 
   function openDb() {
@@ -15,6 +15,12 @@
           var store = db.createObjectStore(STORE, { keyPath: "client_uuid" });
           store.createIndex("created_at", "created_at", { unique: false });
           store.createIndex("status", "status", { unique: false });
+        }
+        if (!db.objectStoreNames.contains("patients")) {
+          db.createObjectStore("patients", { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains("meta")) {
+          db.createObjectStore("meta", { keyPath: "key" });
         }
       };
       req.onsuccess = function () { resolve(req.result); };

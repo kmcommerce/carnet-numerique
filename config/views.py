@@ -342,3 +342,8 @@ def web_manifest(request):
 @require_http_methods(["GET", "HEAD"])
 def offline_page(request):
     return render(request, "offline.html")
+
+
+@require_http_methods(["GET", "HEAD"])
+def offline_patient_page(request):
+    return render(request, "offline_patient.html")

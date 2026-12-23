@@ -131,4 +131,11 @@
     </div>
 {% endif %}
 
+<script>
+window.addEventListener("load", function () {
+  if (window.CarnetCache && CarnetCache.captureRecentPatients) {
+    CarnetCache.captureRecentPatients().catch(function () {});
+  }
+});
+</script>
 {% endblock %}
