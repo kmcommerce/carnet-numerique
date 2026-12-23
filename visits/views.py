@@ -12,6 +12,7 @@ from patients.models import Patient
 from prescriptions.models import Prescription
 
 from .models import Visit
+from common.idempotency import extract_client_uuid
 from .serializers import VisitReadSerializer, VisitWriteSerializer
 
 
@@ -63,6 +64,16 @@ class VisitViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         """Atomic create of Visit + nested Prescriptions. Staff = logged-in user."""
+        client_uuid = extract_client_uuid(request)
+        if client_uuid is not None:
+            existing = Visit.objects.filter(client_uuid=client_uuid).first()
+            if existing is not None:
+                return Response(
+                    VisitReadSerializer(existing).data,
+                    status=status.HTTP_200_OK,
+                    headers={"X-Idempotent-Replay": "true"},
+                )
+
         write = VisitWriteSerializer(data=request.data)
         write.is_valid(raise_exception=True)
         data = write.validated_data
@@ -79,6 +90,7 @@ class VisitViewSet(viewsets.ModelViewSet):
 
         with transaction.atomic():
             visit = Visit.objects.create(
+                client_uuid=client_uuid,
                 patient=patient,
                 facility=facility,
                 staff=request.user,

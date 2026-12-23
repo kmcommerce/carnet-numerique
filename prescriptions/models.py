@@ -1,3 +1,4 @@
+import uuid
 from django.db import models
 
 
@@ -13,6 +14,13 @@ class Prescription(models.Model):
     dosage = models.CharField(max_length=100, blank=True, help_text="e.g. '500mg twice a day'")
     duration_days = models.PositiveIntegerField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    client_uuid = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        db_index=True,
+        help_text="Client-generated UUID for offline idempotent sync.",
+    )
     is_test_data = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

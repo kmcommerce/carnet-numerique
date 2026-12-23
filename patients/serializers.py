@@ -18,7 +18,7 @@ class PatientSerializer(serializers.ModelSerializer):
     class Meta:
         model = Patient
         fields = (
-            "id", "patient_code", "qr_token", "national_id",
+            "id", "client_uuid", "patient_code", "qr_token", "national_id",
             "first_name", "last_name", "full_name",
             "date_of_birth", "sex", "sex_display",
             "phone", "phone_display",

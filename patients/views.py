@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from django.db.models import Q
 
 from .models import Patient
+from common.idempotency import extract_client_uuid
 from .serializers import PatientSerializer
 
 
@@ -75,4 +76,19 @@ class PatientViewSet(viewsets.ModelViewSet):
                 {"detail": "Patient consent must be recorded before registration (consent_given=true)."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        return super().create(request, *args, **kwargs)
+        client_uuid = extract_client_uuid(request)
+        if client_uuid is not None:
+            existing = Patient.objects.filter(client_uuid=client_uuid).first()
+            if existing is not None:
+                serializer = self.get_serializer(existing)
+                return Response(
+                    serializer.data,
+                    status=status.HTTP_200_OK,
+                    headers={"X-Idempotent-Replay": "true"},
+                )
+
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(client_uuid=client_uuid)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
