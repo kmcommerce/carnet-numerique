@@ -136,7 +136,7 @@ def signup_view(request):
                     otp = patient.generate_otp()
 
                     from common.sms import send_sms
-                    message = f"Carnet Numerique: your verification code is {otp}. Valid 10 minutes."
+                    message = t("sms_otp_signup", code=otp)
                     send_sms(patient.phone, message)
 
                     # Store patient_id in session for the OTP verify step
@@ -202,7 +202,7 @@ def resend_otp_view(request):
 
     otp = patient.generate_otp()
     from common.sms import send_sms
-    message = f"Carnet Numerique: your verification code is {otp}. Valid 10 minutes."
+    message = t("sms_otp_resend", code=otp)
     send_sms(patient.phone, message)
 
     from django.contrib import messages
@@ -265,7 +265,7 @@ def forgot_password_view(request):
                 # Generate OTP and send via SMS
                 otp = patient.generate_otp()
                 from common.sms import send_sms
-                message = f"Carnet Numerique: your password reset code is {otp}. Valid 10 minutes."
+                message = t("sms_otp_reset", code=otp)
                 send_sms(patient.phone, message)
 
                 # Store in session for confirm step
