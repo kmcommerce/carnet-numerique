@@ -1,0 +1,76 @@
+from django.db import IntegrityError, transaction
+
+from accounts.models import Staff
+from facilities.models import Facility
+from patients.models import Patient
+from prescriptions.models import Prescription
+
+from .models import Visit
+from .serializers import VisitWriteSerializer
+
+
+def create_visit_idempotent(user, payload, client_uuid=None):
+    if client_uuid is not None:
+        existing = (
+            Visit.objects.filter(client_uuid=client_uuid)
+            .select_related("patient", "facility", "staff")
+            .first()
+        )
+        if existing:
+            return {"status": "replayed", "visit": existing, "errors": None}
+
+    write = VisitWriteSerializer(data=payload)
+    if not write.is_valid():
+        return {"status": "error", "visit": None, "errors": write.errors}
+    data = write.validated_data
+
+    try:
+        patient = Patient.objects.get(pk=data["patient_id"])
+    except Patient.DoesNotExist:
+        return {"status": "error", "visit": None, "errors": {"patient_id": ["Patient not found."]}}
+
+    try:
+        facility = Facility.objects.get(pk=data["facility_id"])
+    except Facility.DoesNotExist:
+        return {"status": "error", "visit": None, "errors": {"facility_id": ["Facility not found."]}}
+
+    if not facility.is_active:
+        return {"status": "error", "visit": None,
+                "errors": {"facility_id": ["This facility is not yet approved for visit recording."]}}
+
+    staff_row = (
+        Staff.objects.filter(user=user).select_related("facility").first()
+        if user and user.is_authenticated else None
+    )
+    if staff_row and staff_row.facility_id and facility.id != staff_row.facility_id:
+        return {"status": "error", "visit": None,
+                "errors": {"facility_id": ["You can only record visits for your own facility."]}}
+
+    try:
+        with transaction.atomic():
+            visit = Visit.objects.create(
+                client_uuid=client_uuid,
+                patient=patient,
+                facility=facility,
+                staff=user,
+                visit_date=data["visit_date"],
+                notes=data.get("notes", ""),
+                diagnosis=data.get("diagnosis", ""),
+                is_test_data=patient.is_test_data or facility.is_test_data,
+            )
+            for p in data.get("prescriptions", []) or []:
+                Prescription.objects.create(
+                    visit=visit,
+                    drug_name=p["drug_name"],
+                    dosage=p.get("dosage", ""),
+                    duration_days=p.get("duration_days"),
+                    notes=p.get("notes", ""),
+                    is_test_data=visit.is_test_data,
+                )
+    except IntegrityError:
+        existing = Visit.objects.filter(client_uuid=client_uuid).first()
+        if existing:
+            return {"status": "replayed", "visit": existing, "errors": None}
+        raise
+
+    return {"status": "created", "visit": visit, "errors": None}

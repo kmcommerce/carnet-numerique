@@ -2,6 +2,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
+from common.sync_views import sync_batch
 from django.urls import include, path
 from facilities import owner_views
 from facilities import personnel_views
@@ -19,6 +20,7 @@ from analytics import api_views as analytics_api
 
 from .views import healthz, service_worker, web_manifest, offline_page, landing_view, language_select, set_language_simple, staff_chooser
 urlpatterns = [
+    path("api/v1/sync/", sync_batch, name="api_sync_batch"),
     path("healthz/", healthz, name="healthz"),
     path("sw.js", service_worker, name="service_worker"),
     path("manifest.webmanifest", web_manifest, name="web_manifest"),

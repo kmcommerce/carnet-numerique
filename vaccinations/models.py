@@ -1,3 +1,4 @@
+import uuid
 from django.db import models
 
 
@@ -13,6 +14,13 @@ class Vaccination(models.Model):
     date_given = models.DateField(db_index=True)
     dose_number = models.PositiveSmallIntegerField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    client_uuid = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        db_index=True,
+        help_text="Client-generated UUID for offline idempotent sync.",
+    )
     is_test_data = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

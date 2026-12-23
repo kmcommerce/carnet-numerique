@@ -1,3 +1,4 @@
+import uuid
 from django.conf import settings
 from django.db import models
 
@@ -24,6 +25,13 @@ class Visit(models.Model):
     visit_date = models.DateTimeField(db_index=True)
     notes = models.TextField(blank=True)
     diagnosis = models.TextField(blank=True)
+    client_uuid = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        db_index=True,
+        help_text="Client-generated UUID for offline idempotent sync.",
+    )
     is_test_data = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
