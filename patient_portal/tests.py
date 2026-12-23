@@ -37,7 +37,7 @@ class OtpSmsTemplateTests(TestCase):
     def test_resend_sends_resend_sms(self, mock_sms):
         activate("en")
         s = self.client.session
-        s["otp_patient_id"] = self.patient.id
+        s["signup_patient_id"] = self.patient.id
         s.save()
         with patch("patients.models.Patient.generate_otp", return_value="123456"):
             self.client.post("/patient/resend-otp/")
