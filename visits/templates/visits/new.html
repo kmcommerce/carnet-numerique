@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
+{% load static %}
 {% block title %}{% tr "visit.title" %} — {{ patient.last_name }} {{ patient.first_name }}{% endblock %}
 {% block content %}
 
@@ -16,7 +17,7 @@
     </div>
 </div>
 
-<form method="post" class="card">
+<form method="post" class="card" id="visit-form" data-patient-id="{{ patient.id }}">
     {% csrf_token %}
 
     {% if form.facility.errors %}
@@ -128,4 +129,5 @@
 })();
 </script>
 
+<script src="{% static 'js/visit-offline.js' %}"></script>
 {% endblock %}

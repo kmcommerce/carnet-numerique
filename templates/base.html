@@ -8,6 +8,15 @@
     <title>{% block title %}Carnet Numérique{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/app.css' %}?v=6">
     <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <style>
+      .offline-chip { display:inline-flex; align-items:center; min-height:28px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+      .offline-chip--offline { background:#FEF3C7; color:#B45309; }
+      .offline-chip--syncing { background:#E8F0FA; color:#1D5FA8; }
+      .offline-chip--error   { background:#FEE4E2; color:#B42318; }
+      .offline-chip--warn    { background:#FEF3C7; color:#B45309; }
+      .offline-chip[hidden]  { display:none !important; }
+    </style>
 </head>
 <body>
     <header class="app-header">
@@ -19,10 +28,11 @@
                 <a href="/visits/new/">{% tr "nav.add_visit" %}</a>
                 <a href="/about/">{% tr "nav.about" %}</a>
                 <a href="/patient/" target="_blank" rel="noopener">{% tr "nav.patient_portal" %}</a>
+                {% include "partials/offline_chip.html" %}
                 <span class="user">
                     {{ user.get_full_name|default:user.username }}
                     &middot;
-                    <form method="post" action="/logout/" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">{% tr "nav.logout" %}</button></form>
+                    <form method="post" action="/logout/" id="logout-form" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">{% tr "nav.logout" %}</button></form>
                 </span>
             </nav>
         {% endif %}
@@ -50,5 +60,25 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+{% if user.is_authenticated %}
+<script src="{% static 'js/outbox.js' %}"></script>
+<script src="{% static 'js/offline-sync.js' %}"></script>
+<script>
+(function () {
+  var f = document.getElementById("logout-form");
+  if (!f || !window.CarnetOutbox || !CarnetOutbox.isAvailable()) return;
+  f.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    CarnetOutbox.listPending().then(function (pending) {
+      if (pending.length > 0) {
+        if (!window.confirm("You have " + pending.length + " queued item(s) that have not synced. Logging out will discard them. Continue?")) return Promise.reject("cancel");
+      }
+      return CarnetOutbox.clear();
+    }).then(function () { HTMLFormElement.prototype.submit.call(f); })
+      .catch(function (e) { if (e !== "cancel") HTMLFormElement.prototype.submit.call(f); });
+  });
+})();
+</script>
+{% endif %}
 </body>
 </html>

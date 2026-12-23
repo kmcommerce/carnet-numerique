@@ -100,3 +100,77 @@ class SyncBatchTests(APITestCase):
         }, format="json")
         self.assertEqual(r.data["results"][0]["status"], "error")
         self.assertIn("client_uuid", r.data["results"][0]["errors"])
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0)
+class HeaderIdempotencyTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="hdr-user", password="x")
+        self.facility = Facility.objects.create(
+            name="HDR Clinic", code="HDR-1", phone="", quartier="", city="",
+            region="CE", is_active=True, approved_at=timezone.now(),
+        )
+        Staff.objects.create(user=self.user, full_name="HDR Staff",
+                             facility=self.facility, role="nurse")
+        self.patient = Patient.objects.create(
+            first_name="HDR", last_name="Patient", phone="699000333",
+            consent_status="given",
+        )
+
+    def test_visit_endpoint_header_idempotency(self):
+        self.client.force_authenticate(self.user)
+        uid = "66666666-6666-6666-6666-666666666666"
+        payload = {
+            "patient_id": self.patient.id,
+            "facility_id": self.facility.id,
+            "visit_date": timezone.now().isoformat(),
+            "notes": "hdr",
+            "diagnosis": "X",
+            "prescriptions": [],
+        }
+        r1 = self.client.post("/api/v1/visits/", payload, format="json", HTTP_IDEMPOTENCY_KEY=uid)
+        r2 = self.client.post("/api/v1/visits/", payload, format="json", HTTP_IDEMPOTENCY_KEY=uid)
+        self.assertEqual(r1.status_code, 201)
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r2["X-Idempotent-Replay"], "true")
+        self.assertEqual(Visit.objects.filter(client_uuid=uid).count(), 1)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0)
+class StaffOfflineAssetsTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="assets-user", password="x")
+        self.facility = Facility.objects.create(
+            name="Assets Clinic", code="ASSETS-1", phone="", quartier="", city="",
+            region="CE", is_active=True, approved_at=timezone.now(),
+        )
+        Staff.objects.create(user=self.user, full_name="Assets Staff",
+                             facility=self.facility, role="nurse")
+        self.patient = Patient.objects.create(
+            first_name="AS", last_name="Patient", phone="699000444",
+            consent_status="given",
+        )
+
+    def test_home_has_offline_assets(self):
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.user)
+        r = self.client.get("/home/")
+        b = r.content.decode()
+        self.assertIn('name="csrf-token"', b)
+        self.assertIn("js/outbox", b)
+        self.assertIn("js/offline-sync", b)
+        self.assertIn('id="offline-chip"', b)
+        self.assertIn('id="logout-form"', b)
+
+    def test_visit_form_has_offline_hook(self):
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.user)
+        r = self.client.get(f"/visits/new/?patient_id={self.patient.id}")
+        b = r.content.decode()
+        self.assertIn('id="visit-form"', b)
+        self.assertIn(f'data-patient-id="{self.patient.id}"', b)
+        self.assertIn("js/visit-offline", b)
+
+    def test_sync_endpoint_requires_auth(self):
+        r = self.client.post("/api/v1/sync/", {"items": []}, format="json")
+        self.assertIn(r.status_code, (401, 403))
