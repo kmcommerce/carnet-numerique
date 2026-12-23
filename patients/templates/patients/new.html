@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
+{% load static %}
 {% block title %}{% tr "reg.title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
@@ -13,7 +14,7 @@
     </div>
 </div>
 
-<form method="post" class="card">
+<form method="post" class="card" id="patient-form">
     {% csrf_token %}
 
     {% if form.non_field_errors %}
@@ -135,4 +136,5 @@
     </div>
 </form>
 
+<script src="{% static 'js/patient-offline.js' %}"></script>
 {% endblock %}

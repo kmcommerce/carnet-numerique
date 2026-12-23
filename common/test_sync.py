@@ -174,3 +174,78 @@ class StaffOfflineAssetsTests(APITestCase):
     def test_sync_endpoint_requires_auth(self):
         r = self.client.post("/api/v1/sync/", {"items": []}, format="json")
         self.assertIn(r.status_code, (401, 403))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0)
+class PatientSyncTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="pat-sync", password="x")
+        self.facility = Facility.objects.create(
+            name="Pat Clinic", code="PAT-1", phone="", quartier="", city="",
+            region="CE", is_active=True, approved_at=timezone.now(),
+        )
+        Staff.objects.create(user=self.user, full_name="Pat Staff",
+                             facility=self.facility, role="nurse")
+
+    def _item(self, client_uuid, phone="699000777", **over):
+        payload = {
+            "first_name": "Offline",
+            "last_name": "Patient",
+            "phone": phone,
+            "sex": "M",
+            "region": "CE",
+            "consent_status": "given",
+            "consent_cannot_reason": "",
+            "data_sharing_consent": "",
+        }
+        payload.update(over)
+        return {"type": "patient", "client_uuid": client_uuid, "payload": payload}
+
+    def test_batch_creates_patient(self):
+        self.client.force_authenticate(self.user)
+        r = self.client.post("/api/v1/sync/", {
+            "items": [self._item("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
+        }, format="json")
+        self.assertEqual(r.status_code, 200)
+        res = r.data["results"][0]
+        self.assertEqual(res["status"], "created")
+        self.assertIn("patient_code", res["data"])
+        p = Patient.objects.get(client_uuid="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+        self.assertEqual(p.phone, "699000777")
+
+    def test_patient_replay(self):
+        self.client.force_authenticate(self.user)
+        uid = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        r1 = self.client.post("/api/v1/sync/", {"items": [self._item(uid)]}, format="json")
+        r2 = self.client.post("/api/v1/sync/", {"items": [self._item(uid)]}, format="json")
+        self.assertEqual(r1.data["results"][0]["status"], "created")
+        self.assertEqual(r2.data["results"][0]["status"], "replayed")
+        self.assertEqual(r1.data["results"][0]["id"], r2.data["results"][0]["id"])
+        self.assertEqual(Patient.objects.filter(client_uuid=uid).count(), 1)
+
+    def test_patient_duplicate_phone(self):
+        Patient.objects.create(first_name="Existing", last_name="One",
+                               phone="699000888", consent_status="given")
+        self.client.force_authenticate(self.user)
+        r = self.client.post("/api/v1/sync/", {
+            "items": [self._item("cccccccc-cccc-cccc-cccc-cccccccccccc", phone="699000888")]
+        }, format="json")
+        self.assertEqual(r.data["results"][0]["status"], "error")
+        self.assertIn("phone", r.data["results"][0]["errors"])
+
+    def test_patient_pending_requires_reason(self):
+        self.client.force_authenticate(self.user)
+        r = self.client.post("/api/v1/sync/", {
+            "items": [self._item("dddddddd-dddd-dddd-dddd-dddddddddddd",
+                                 consent_status="pending", consent_cannot_reason="")]
+        }, format="json")
+        self.assertEqual(r.data["results"][0]["status"], "error")
+        self.assertIn("consent_cannot_reason", r.data["results"][0]["errors"])
+
+    def test_patients_new_page_has_offline_hook(self):
+        self.client.cookies["django_language"] = "en"
+        self.client.force_login(self.user)
+        r = self.client.get("/patients/new/")
+        b = r.content.decode()
+        self.assertIn('id="patient-form"', b)
+        self.assertIn("js/patient-offline", b)
