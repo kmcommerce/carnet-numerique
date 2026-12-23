@@ -1,0 +1,11 @@
+{
+  "name": "Carnet Numérique",
+  "short_name": "Carnet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7FAF8",
+  "theme_color": "#0B6E5B",
+  "icons": [
+    {"src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
