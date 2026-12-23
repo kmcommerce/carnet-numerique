@@ -27,10 +27,12 @@
         </div>
     {% endif %}
 
-    {% if form.non_field_errors or formset.non_form_errors %}
+    {% if form.non_field_errors or formset.non_form_errors or lab_formset.non_form_errors or vacc_formset.non_form_errors %}
         <div class="alert alert-error">
             {{ form.non_field_errors }}
             {{ formset.non_form_errors }}
+            {{ lab_formset.non_form_errors }}
+            {{ vacc_formset.non_form_errors }}
         </div>
     {% endif %}
 
@@ -64,36 +66,141 @@
     <h2>{% tr "visit.prescriptions" %}</h2>
     <p class="muted small">{% tr "visit.prescriptions_help" %}</p>
 
-    {{ formset.management_form }}
-
-    <div id="formset-rows">
-        {% for pform in formset %}
-            <div class="formset-row">
-                {{ pform.id }}
-                <div class="form-grid-4">
-                    <div class="field">
-                        <label>{% tr "visit.drug" %}</label>
-                        {{ pform.drug_name }}
-                        {% if pform.drug_name.errors %}<div class="error">{{ pform.drug_name.errors }}</div>{% endif %}
-                    </div>
-                    <div class="field">
-                        <label>{% tr "visit.dosage" %}</label>
-                        {{ pform.dosage }}
-                    </div>
-                    <div class="field">
-                        <label>{% tr "visit.days" %}</label>
-                        {{ pform.duration_days }}
-                    </div>
-                    <div class="field">
-                        <label>{% tr "visit.notes_short" %}</label>
-                        {{ pform.notes }}
+    <div data-formset="prescriptions">
+        {{ formset.management_form }}
+        <div data-rows id="formset-rows">
+            {% for pform in formset %}
+                <div class="formset-row">
+                    {{ pform.id }}
+                    <div class="form-grid-4">
+                        <div class="field">
+                            <label>{% tr "visit.drug" %}</label>
+                            {{ pform.drug_name }}
+                            {% if pform.drug_name.errors %}<div class="error">{{ pform.drug_name.errors }}</div>{% endif %}
+                        </div>
+                        <div class="field">
+                            <label>{% tr "visit.dosage" %}</label>
+                            {{ pform.dosage }}
+                        </div>
+                        <div class="field">
+                            <label>{% tr "visit.days" %}</label>
+                            {{ pform.duration_days }}
+                        </div>
+                        <div class="field">
+                            <label>{% tr "visit.notes_short" %}</label>
+                            {{ pform.notes }}
+                        </div>
                     </div>
                 </div>
+            {% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary" data-add-row>{% tr "visit.add_drug" %}</button>
+        <template data-template>
+            <div class="formset-row">
+                <div class="form-grid-4">
+                    <div class="field"><label>{% tr "visit.drug" %}</label><input type="text" name="prescriptions-__prefix__-drug_name" id="id_prescriptions-__prefix__-drug_name" placeholder="{% tr 'visit.placeholder_drug' %}"></div>
+                    <div class="field"><label>{% tr "visit.dosage" %}</label><input type="text" name="prescriptions-__prefix__-dosage" id="id_prescriptions-__prefix__-dosage" placeholder="{% tr 'visit.placeholder_dosage' %}"></div>
+                    <div class="field"><label>{% tr "visit.days" %}</label><input type="number" name="prescriptions-__prefix__-duration_days" id="id_prescriptions-__prefix__-duration_days" min="1" placeholder="{% tr 'visit.placeholder_days' %}"></div>
+                    <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="prescriptions-__prefix__-notes" id="id_prescriptions-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
+                    <input type="hidden" name="prescriptions-__prefix__-id" id="id_prescriptions-__prefix__-id">
+                </div>
             </div>
-        {% endfor %}
+        </template>
     </div>
 
-    <button type="button" class="btn btn-secondary" id="add-row">{% tr "visit.add_drug" %}</button>
+    <h2>Lab results</h2>
+    <p class="muted small">Optional — one row per test. Leave blank to skip.</p>
+    <div data-formset="lab_results">
+        {{ lab_formset.management_form }}
+        <div data-rows>
+            {% for lf in lab_formset %}
+                <div class="formset-row">
+                    {{ lf.id }}
+                    <div class="form-grid-4">
+                        <div class="field">
+                            <label>Test</label>
+                            {{ lf.test_name }}
+                            {% if lf.test_name.errors %}<div class="error">{{ lf.test_name.errors }}</div>{% endif %}
+                        </div>
+                        <div class="field">
+                            <label>Result</label>
+                            {{ lf.result_value }}
+                        </div>
+                        <div class="field">
+                            <label>Unit</label>
+                            {{ lf.unit }}
+                        </div>
+                        <div class="field">
+                            <label>Date</label>
+                            {{ lf.result_date }}
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Notes</label>
+                        {{ lf.notes }}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary" data-add-row>+ Add another lab</button>
+        <template data-template>
+            <div class="formset-row">
+                <div class="form-grid-4">
+                    <div class="field"><label>Test</label><input type="text" name="lab_results-__prefix__-test_name" id="id_lab_results-__prefix__-test_name" placeholder="e.g. 'Hemoglobin'"></div>
+                    <div class="field"><label>Result</label><input type="text" name="lab_results-__prefix__-result_value" id="id_lab_results-__prefix__-result_value" placeholder="e.g. '12.5'"></div>
+                    <div class="field"><label>Unit</label><input type="text" name="lab_results-__prefix__-unit" id="id_lab_results-__prefix__-unit" placeholder="e.g. 'g/dL'"></div>
+                    <div class="field"><label>Date</label><input type="datetime-local" name="lab_results-__prefix__-result_date" id="id_lab_results-__prefix__-result_date"></div>
+                </div>
+                <div class="field"><label>Notes</label><input type="text" name="lab_results-__prefix__-notes" id="id_lab_results-__prefix__-notes" placeholder="optional"></div>
+                <input type="hidden" name="lab_results-__prefix__-id" id="id_lab_results-__prefix__-id">
+            </div>
+        </template>
+    </div>
+
+    <h2>Vaccinations</h2>
+    <p class="muted small">Optional — vaccines given during this visit.</p>
+    <div data-formset="vaccinations">
+        {{ vacc_formset.management_form }}
+        <div data-rows>
+            {% for vf in vacc_formset %}
+                <div class="formset-row">
+                    {{ vf.id }}
+                    <div class="form-grid-4">
+                        <div class="field">
+                            <label>Vaccine</label>
+                            {{ vf.vaccine_name }}
+                            {% if vf.vaccine_name.errors %}<div class="error">{{ vf.vaccine_name.errors }}</div>{% endif %}
+                        </div>
+                        <div class="field">
+                            <label>Date given</label>
+                            {{ vf.date_given }}
+                            {% if vf.date_given.errors %}<div class="error">{{ vf.date_given.errors }}</div>{% endif %}
+                        </div>
+                        <div class="field">
+                            <label>Dose</label>
+                            {{ vf.dose_number }}
+                        </div>
+                        <div class="field">
+                            <label>Notes</label>
+                            {{ vf.notes }}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary" data-add-row>+ Add another vaccine</button>
+        <template data-template>
+            <div class="formset-row">
+                <div class="form-grid-4">
+                    <div class="field"><label>Vaccine</label><input type="text" name="vaccinations-__prefix__-vaccine_name" id="id_vaccinations-__prefix__-vaccine_name" placeholder="e.g. 'BCG'"></div>
+                    <div class="field"><label>Date given</label><input type="date" name="vaccinations-__prefix__-date_given" id="id_vaccinations-__prefix__-date_given"></div>
+                    <div class="field"><label>Dose</label><input type="number" name="vaccinations-__prefix__-dose_number" id="id_vaccinations-__prefix__-dose_number" min="1" placeholder="dose"></div>
+                    <div class="field"><label>Notes</label><input type="text" name="vaccinations-__prefix__-notes" id="id_vaccinations-__prefix__-notes" placeholder="optional"></div>
+                </div>
+                <input type="hidden" name="vaccinations-__prefix__-id" id="id_vaccinations-__prefix__-id">
+            </div>
+        </template>
+    </div>
 
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">{% tr "visit.save" %}</button>
@@ -101,33 +208,24 @@
     </div>
 </form>
 
-<template id="empty-form-template">
-    <div class="formset-row">
-        <div class="form-grid-4">
-            <div class="field"><label>{% tr "visit.drug" %}</label><input type="text" name="prescriptions-__prefix__-drug_name" id="id_prescriptions-__prefix__-drug_name" placeholder="{% tr 'visit.placeholder_drug' %}"></div>
-            <div class="field"><label>{% tr "visit.dosage" %}</label><input type="text" name="prescriptions-__prefix__-dosage" id="id_prescriptions-__prefix__-dosage" placeholder="{% tr 'visit.placeholder_dosage' %}"></div>
-            <div class="field"><label>{% tr "visit.days" %}</label><input type="number" name="prescriptions-__prefix__-duration_days" id="id_prescriptions-__prefix__-duration_days" min="1" placeholder="{% tr 'visit.placeholder_days' %}"></div>
-            <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="prescriptions-__prefix__-notes" id="id_prescriptions-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
-            <input type="hidden" name="prescriptions-__prefix__-id" id="id_prescriptions-__prefix__-id">
-        </div>
-    </div>
-</template>
-
+<script src="{% static 'js/visit-offline.js' %}"></script>
 <script>
-(function () {
-    var totalForms = document.getElementById('id_prescriptions-TOTAL_FORMS');
-    var addBtn = document.getElementById('add-row');
-    var template = document.getElementById('empty-form-template');
-    addBtn.addEventListener('click', function () {
-        var currentIndex = parseInt(totalForms.value, 10);
-        var html = template.innerHTML.replace(/__prefix__/g, currentIndex);
-        var wrapper = document.createElement('div');
-        wrapper.innerHTML = html.trim();
-        document.getElementById('formset-rows').appendChild(wrapper.firstChild);
-        totalForms.value = currentIndex + 1;
-    });
-})();
+document.querySelectorAll('[data-formset]').forEach(function (block) {
+  var prefix = block.dataset.formset;
+  var total = document.getElementById('id_' + prefix + '-TOTAL_FORMS');
+  var addBtn = block.querySelector('[data-add-row]');
+  var template = block.querySelector('template[data-template]');
+  var rows = block.querySelector('[data-rows]');
+  if (!total || !addBtn || !template || !rows) return;
+  addBtn.addEventListener('click', function () {
+    var idx = parseInt(total.value, 10);
+    var html = template.innerHTML.replace(/__prefix__/g, idx);
+    var wrapper = document.createElement('div');
+    wrapper.innerHTML = html.trim();
+    rows.appendChild(wrapper.firstChild);
+    total.value = idx + 1;
+  });
+});
 </script>
 
-<script src="{% static 'js/visit-offline.js' %}"></script>
 {% endblock %}

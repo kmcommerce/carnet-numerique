@@ -11,3 +11,11 @@ class LabResultSerializer(serializers.ModelSerializer):
             "result_date", "notes", "is_test_data", "created_at",
         )
         read_only_fields = ("id", "created_at")
+
+
+class LabResultWriteSerializer(serializers.Serializer):
+    test_name = serializers.CharField(max_length=200)
+    result_value = serializers.CharField(max_length=200, allow_blank=True, default="")
+    unit = serializers.CharField(max_length=40, allow_blank=True, default="")
+    result_date = serializers.DateTimeField(required=False, allow_null=True)
+    notes = serializers.CharField(allow_blank=True, default="")

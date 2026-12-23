@@ -16,7 +16,9 @@ from audit.utils import audit
 from patients.forms import PatientForm
 from patients.models import Patient
 from prescriptions.models import Prescription
-from visits.forms import PrescriptionFormSet, VisitForm
+from visits.forms import (
+    PrescriptionFormSet, VisitForm, LabResultFormSet, VaccinationFormSet,
+)
 from visits.models import Visit
 
 
@@ -156,15 +158,31 @@ def visit_new(request):
     if request.method == "POST":
         form = VisitForm(request.POST, request_user=request.user)
         formset = PrescriptionFormSet(request.POST)
-        if form.is_valid() and formset.is_valid():
+        lab_formset = LabResultFormSet(request.POST)
+        vacc_formset = VaccinationFormSet(request.POST)
+
+        if (form.is_valid() and formset.is_valid()
+                and lab_formset.is_valid() and vacc_formset.is_valid()):
             with transaction.atomic():
                 visit = form.save(commit=False)
                 visit.patient = patient
                 visit.staff = request.user
                 visit.is_test_data = patient.is_test_data or _is_in_test_mode(request)
                 visit.save()
+
                 formset.instance = visit
                 formset.save()
+
+                lab_formset.instance = visit
+                lab_formset.save()
+
+                vacc_formset.instance = visit
+                for vf in vacc_formset.forms:
+                    cleaned = getattr(vf, "cleaned_data", None)
+                    if cleaned and not cleaned.get("DELETE") and not vf.instance.patient_id:
+                        vf.instance.patient = patient
+                vacc_formset.save()
+
             audit(request, AuditLog.Action.CREATE, patient=patient,
                   description=f"create visit #{visit.id}")
             messages.success(
@@ -175,15 +193,18 @@ def visit_new(request):
     else:
         form = VisitForm(request_user=request.user)
         formset = PrescriptionFormSet()
+        lab_formset = LabResultFormSet()
+        vacc_formset = VaccinationFormSet()
 
     return render(request, "visits/new.html", {
         "patient": patient,
         "form": form,
         "formset": formset,
+        "lab_formset": lab_formset,
+        "vacc_formset": vacc_formset,
     })
 
 
-@login_required
 def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
