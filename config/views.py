@@ -367,4 +367,21 @@ def offline_page(request):
 
 @require_http_methods(["GET", "HEAD"])
 def offline_patient_page(request):
-    return render(request, "offline_patient.html")
+    from django.utils import translation
+    from common.translations import UI_TRANSLATIONS
+
+    lang = (translation.get_language() or "en").split("-")[0]
+    if lang not in UI_TRANSLATIONS:
+        lang = "en"
+
+    def subset(d):
+        return {k: v for k, v in d.items() if k.startswith("offline.")}
+
+    payload = {
+        "lang": lang,
+        "translations": {
+            "en": subset(UI_TRANSLATIONS["en"]),
+            "fr": subset(UI_TRANSLATIONS["fr"]),
+        },
+    }
+    return render(request, "offline_patient.html", {"offline_i18n": payload})

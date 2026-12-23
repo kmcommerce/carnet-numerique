@@ -1,10 +1,10 @@
 {% load static %}
 <!doctype html>
-<html lang="fr">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cached patients — Carnet Numérique</title>
+<title>Carnet Numérique</title>
 <style>
   body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
   main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
@@ -27,8 +27,9 @@
 </head>
 <body>
 <main id="offline-content">
-  <p class="muted">Loading cached records…</p>
+  <p class="muted"></p>
 </main>
+{{ offline_i18n|json_script:"carnet-offline-i18n" }}
 <script src="{% static 'js/read-cache.js' %}"></script>
 <script src="{% static 'js/offline-reader.js' %}"></script>
 </body>
