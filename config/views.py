@@ -3,7 +3,7 @@ from django.conf import settings
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from django.http import HttpResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_http_methods
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -321,12 +321,12 @@ def set_language_simple(request, code):
     return response
 
 
-@require_GET
+@require_http_methods(["GET", "HEAD"])
 def healthz(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
-@require_GET
+@require_http_methods(["GET", "HEAD"])
 def service_worker(request):
     response = render(request, "sw.js", content_type="application/javascript")
     response["Service-Worker-Allowed"] = "/"
@@ -334,11 +334,11 @@ def service_worker(request):
     return response
 
 
-@require_GET
+@require_http_methods(["GET", "HEAD"])
 def web_manifest(request):
     return render(request, "manifest.webmanifest", content_type="application/manifest+json")
 
 
-@require_GET
+@require_http_methods(["GET", "HEAD"])
 def offline_page(request):
     return render(request, "offline.html")
