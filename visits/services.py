@@ -1,6 +1,7 @@
 from django.db import IntegrityError, transaction
 
 from accounts.models import Staff
+from common.permissions import can_access_visit, can_use_clinical_api
 from facilities.models import Facility
 from patients.models import Patient
 from labs.models import LabResult
@@ -12,6 +13,14 @@ from .serializers import VisitWriteSerializer
 
 
 def create_visit_idempotent(user, payload, client_uuid=None):
+    if not can_use_clinical_api(user):
+        return {"status": "error", "visit": None, "errors": {"_": ["Active clinical staff required."]}, "http_status": 403}
+
+    def replay(existing):
+        if not can_access_visit(user, existing):
+            return {"status": "error", "visit": None, "errors": {"client_uuid": ["Visit unavailable."]}, "http_status": 403}
+        return {"status": "replayed", "visit": existing, "errors": None}
+
     if client_uuid is not None:
         existing = (
             Visit.objects.filter(client_uuid=client_uuid)
@@ -19,7 +28,7 @@ def create_visit_idempotent(user, payload, client_uuid=None):
             .first()
         )
         if existing:
-            return {"status": "replayed", "visit": existing, "errors": None}
+            return replay(existing)
 
     write = VisitWriteSerializer(data=payload)
     if not write.is_valid():
@@ -92,9 +101,9 @@ def create_visit_idempotent(user, payload, client_uuid=None):
                     is_test_data=visit.is_test_data,
                 )
     except IntegrityError:
-        existing = Visit.objects.filter(client_uuid=client_uuid).first()
+        existing = Visit.objects.filter(client_uuid=client_uuid).first() if client_uuid else None
         if existing:
-            return {"status": "replayed", "visit": existing, "errors": None}
+            return replay(existing)
         raise
 
     return {"status": "created", "visit": visit, "errors": None}

@@ -35,14 +35,15 @@
         var tx = db.transaction(storeName, mode);
         var store = tx.objectStore(storeName);
         var result;
-        try { result = fn(store); } catch (e) { reject(e); return; }
+        var value;
+        tx.oncomplete = function () { db.close(); resolve(value); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+        tx.onabort = function () { db.close(); reject(tx.error || new Error("aborted")); };
+        try { result = fn(store); } catch (e) { tx.abort(); reject(e); return; }
         if (result && typeof result.onsuccess !== "undefined") {
-          result.onsuccess = function () { resolve(result.result); };
-          result.onerror = function () { reject(result.error); };
+          result.onsuccess = function () { value = result.result; };
         } else {
-          tx.oncomplete = function () { resolve(result); };
-          tx.onerror = function () { reject(tx.error); };
-          tx.onabort = function () { reject(tx.error || new Error("aborted")); };
+          value = result;
         }
       });
     });

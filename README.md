@@ -34,13 +34,17 @@ docker compose up -d --build
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py createsuperuser
 docker compose exec web python manage.py seed_demo_data
+```
 
 Then open http://localhost:8000/ for the staff portal.
 
-Testing
+## Testing
 
+```bash
 docker compose exec web python manage.py test
 docker compose exec web python manage.py test analytics -v 2
+node --test tests/offline-sync.test.js
+```
 
 Data Pipeline
 4 anonymized CSV reports (superuser-only):
@@ -66,3 +70,7 @@ Contact
 Project Lead: Edgar Mbialeu
 Email: cameroondata@gmail.com
 GitHub: https://github.com/kmcommerce/carnet-numerique
+
+## Review and staging readiness
+
+See [REVIEW_AND_STAGING.md](REVIEW_AND_STAGING.md) for the technical review, remaining release gates, offline validation, backup recovery and clinic instructions.

@@ -243,3 +243,12 @@ Project Lead: Edgar Mbialeu (cameroondata@gmail.com)
 GitHub: https://github.com/kmcommerce/carnet-numerique
 
 GCP Console: https://console.cloud.google.com
+
+## Staging gate (required before production)
+
+Follow [REVIEW_AND_STAGING.md](REVIEW_AND_STAGING.md) before releasing any
+offline/sync changes. The checked-in Compose file is currently a development
+configuration; use a production WSGI configuration and isolated PostgreSQL
+environment for staging. Do not use real patient records in test fixtures or
+restore drills. The repository backup script's actual defaults and safer
+isolated restore guidance are listed in that review document.

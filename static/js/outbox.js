@@ -34,14 +34,15 @@
         var tx = db.transaction(STORE, mode);
         var store = tx.objectStore(STORE);
         var result;
-        try { result = fn(store); } catch (e) { reject(e); return; }
+        var value;
+        tx.oncomplete = function () { db.close(); resolve(value); };
+        tx.onerror = function () { db.close(); reject(tx.error); };
+        tx.onabort = function () { db.close(); reject(tx.error || new Error("aborted")); };
+        try { result = fn(store); } catch (e) { tx.abort(); reject(e); return; }
         if (result && typeof result.onsuccess !== "undefined") {
-          result.onsuccess = function () { resolve(result.result); };
-          result.onerror = function () { reject(result.error); };
+          result.onsuccess = function () { value = result.result; };
         } else {
-          tx.oncomplete = function () { resolve(result); };
-          tx.onerror = function () { reject(tx.error); };
-          tx.onabort = function () { reject(tx.error || new Error("aborted")); };
+          value = result;
         }
       });
     });
@@ -98,11 +99,21 @@
     listFailed: function () { return listByStatus("error"); },
     countByStatus: countByStatus,
     update: function (client_uuid, patch) {
-      return run("readonly", function (s) { return s.get(client_uuid); }).then(function (it) {
-        if (!it) return null;
-        var merged = Object.assign({}, it, patch || {});
-        return run("readwrite", function (s) { return s.put(merged); })
-          .then(function () { return merged; });
+      return openDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(STORE, "readwrite");
+          var store = tx.objectStore(STORE);
+          var merged = null;
+          tx.oncomplete = function () { db.close(); resolve(merged); };
+          tx.onabort = function () { db.close(); reject(tx.error || new Error("aborted")); };
+          tx.onerror = function () { db.close(); reject(tx.error); };
+          var req = store.get(client_uuid);
+          req.onsuccess = function () {
+            if (!req.result) return;
+            merged = Object.assign({}, req.result, patch || {});
+            store.put(merged);
+          };
+        });
       });
     },
     remove: function (client_uuid) {

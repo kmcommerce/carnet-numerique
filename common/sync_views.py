@@ -1,5 +1,14 @@
 import uuid
 
+from django.db import DataError, IntegrityError, transaction
+from audit.models import AuditLog
+from audit.utils import audit
+from common.permissions import ClinicalStaffPermission
+from common.clinical_sync import create_lab_result, create_prescription, create_vaccination
+from labs.serializers import LabResultSerializer
+from prescriptions.serializers import PrescriptionSerializer
+from vaccinations.serializers import VaccinationSerializer
+
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -13,27 +22,35 @@ from visits.services import create_visit_idempotent
 HANDLERS = {
     "visit": create_visit_idempotent,
     "patient": create_patient_idempotent,
+    "lab_result": create_lab_result,
+    "prescription": create_prescription,
+    "vaccination": create_vaccination,
 }
 
 RESULT_SERIALIZERS = {
     "visit": (VisitReadSerializer, "visit"),
     "patient": (PatientSerializer, "patient"),
+    "lab_result": (LabResultSerializer, "lab_result"),
+    "prescription": (PrescriptionSerializer, "prescription"),
+    "vaccination": (VaccinationSerializer, "vaccination"),
 }
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, ClinicalStaffPermission])
 def sync_batch(request):
     data = request.data or {}
-    items = data.get("items")
+    items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
         return Response({"detail": "Expected JSON body with 'items' list."},
                         status=status.HTTP_400_BAD_REQUEST)
-    results = [_process_item(request.user, item) for item in items]
-    return Response({"results": results}, status=status.HTTP_200_OK)
+    if len(items) > 100:
+        return Response({"detail": "Maximum 100 items per batch."}, status=status.HTTP_400_BAD_REQUEST)
+    results = [_process_item(request, item) for item in items]
+    return Response({"results": results}, status=status.HTTP_200_OK, headers={"Cache-Control": "no-store"})
 
 
-def _process_item(user, item):
+def _process_item(request, item):
     if not isinstance(item, dict):
         return {"client_uuid": None, "type": None, "status": "error",
                 "errors": {"_": "Each item must be an object."}}
@@ -51,7 +68,7 @@ def _process_item(user, item):
         return {"client_uuid": str(client_uuid_raw), "type": item_type, "status": "error",
                 "errors": {"client_uuid": ["Invalid UUID."]}}
 
-    handler = HANDLERS.get(item_type)
+    handler = HANDLERS.get(item_type) if isinstance(item_type, str) else None
     if handler is None:
         return {"client_uuid": str(client_uuid), "type": item_type, "status": "error",
                 "errors": {"type": [f"Unsupported item type: {item_type!r}"]}}
@@ -60,13 +77,21 @@ def _process_item(user, item):
         return {"client_uuid": str(client_uuid), "type": item_type, "status": "error",
                 "errors": {"payload": ["Payload must be an object."]}}
 
-    result = handler(user, payload, client_uuid=client_uuid)
+    try:
+        with transaction.atomic():
+            result = handler(request.user, payload, client_uuid=client_uuid)
+    except (IntegrityError, DataError):
+        return {"client_uuid": str(client_uuid), "type": item_type, "status": "error",
+                "errors": {"_": ["Could not save record. Review submitted values."]}}
     if result["status"] == "error":
         return {"client_uuid": str(client_uuid), "type": item_type,
                 "status": "error", "errors": result["errors"]}
 
     serializer_cls, key = RESULT_SERIALIZERS[item_type]
     obj = result[key]
+    if result["status"] == "created":
+        patient = obj if key == "patient" else obj.patient if key in ("visit", "vaccination") else obj.visit.patient
+        audit(request, AuditLog.Action.CREATE, patient=patient, description=f"sync {key} #{obj.pk}")
     return {
         "client_uuid": str(client_uuid),
         "type": item_type,

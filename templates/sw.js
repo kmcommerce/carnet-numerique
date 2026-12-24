@@ -1,12 +1,12 @@
-const CACHE_NAME = "carnet-shell-v2";
+const CACHE_NAME = "carnet-shell-v3";
 const OFFLINE_URL = "/offline/";
 const PATIENT_SHELL = "/offline/patient/";
-const SHELL_PATHS = ["/", "/language/", "/offline/", "/about/", "/contact/", "/staff/", "/staff/owner/", "/staff/personnel/", "/patient/login/"];
+const SHELL_PATHS = [OFFLINE_URL, PATIENT_SHELL];
 const PATIENT_PATH_RE = /^\/patients\/\d+\/$/;
 
 async function cacheOfflinePatientShell(cache) {
   try {
-    const res = await fetch(PATIENT_SHELL, { credentials: "same-origin" });
+    const res = await fetch(PATIENT_SHELL, { credentials: "omit" });
     if (!res.ok) return;
     await cache.put(PATIENT_SHELL, res.clone());
     const text = await res.text();
@@ -18,7 +18,7 @@ async function cacheOfflinePatientShell(cache) {
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.all([OFFLINE_URL, "/language/"].map((u) => cache.add(u).catch(() => {})));
+    await cache.add(new Request(OFFLINE_URL, { credentials: "omit" }));
     await cacheOfflinePatientShell(cache);
     await self.skipWaiting();
   })());
@@ -27,7 +27,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      keys.filter((k) => k.startsWith("carnet-shell-") && k !== CACHE_NAME).map((k) => caches.delete(k))
     )).then(() => self.clients.claim())
   );
 });
@@ -45,13 +45,10 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req).then((res) => {
-        if (SHELL_PATHS.includes(url.pathname)) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
+        // Only installation-time anonymous shells are stored; never cache session HTML.
         return res;
       }).catch(() => caches.match(req).then((cached) => {
-        if (cached) return cached;
+        if (cached && SHELL_PATHS.includes(url.pathname)) return cached;
         if (PATIENT_PATH_RE.test(url.pathname)) {
           return caches.match(PATIENT_SHELL).then((shell) => shell || caches.match(OFFLINE_URL));
         }

@@ -205,9 +205,14 @@ def visit_new(request):
     })
 
 
+@login_required
 def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
+    from common.permissions import can_use_clinical_api
+    from django.core.exceptions import PermissionDenied
+    if not can_use_clinical_api(request.user):
+        raise PermissionDenied
     if request.method != "POST":
         messages.error(request, t("msg.consent_via_form"))
         return redirect("patient_detail", patient_id=patient_id)

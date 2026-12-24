@@ -434,3 +434,48 @@ Changelog
 v1.0 (December 2026) — Initial API with JWT auth, patients, visits, patient portal auth, reports
 
 For questions about the API, see the full Django code at https://github.com/kmcommerce/carnet-numerique
+
+## Offline batch sync: independent clinical items
+
+`POST /api/v1/sync/` accepts authenticated active clinical staff (or an active
+superuser). Each request accepts at most 100 items. Each item contains a
+client-generated UUID, a type, and a payload. Supported types are `patient`,
+`visit`, `lab_result`, `prescription`, and `vaccination`. Existing nested
+visit payloads remain supported.
+
+For independent clinical items use an existing server-side visit ID. For
+vaccinations an optional patient ID must match the visit's patient.
+Standalone vaccinations without an encounter are not supported by this sync
+path until their ownership and authorization policy is established.
+
+Illustrative request (synthetic data only):
+
+```json
+{
+  "items": [
+    {
+      "type": "lab_result",
+      "client_uuid": "5685386f-1c25-4de4-aa42-d9cb50288251",
+      "payload": {"visit_id": 42, "test_name": "Example test", "result_value": "5"}
+    },
+    {
+      "type": "prescription",
+      "client_uuid": "893a87fa-432b-4701-9b3a-987154e23628",
+      "payload": {"visit_id": 42, "drug_name": "Example drug"}
+    },
+    {
+      "type": "vaccination",
+      "client_uuid": "4f811faf-1cf8-4e39-95cb-94d39271b781",
+      "payload": {"visit_id": 42, "vaccine_name": "Example vaccine", "date_given": "2026-01-01"}
+    }
+  ]
+}
+```
+
+A normal HTTP 200 response contains per-item results: `created`, `replayed`
+or `error`. Only remove queued records after a matching positive
+acknowledgment. Reuse the same UUID when retrying unchanged data after an
+interruption. For independent clinical items, reuse with different data
+returns an error rather than overwriting a record. Do not submit the same
+clinical line both as a nested visit entry and as an independent item. Failed
+items require review; do not silently retry with a newly generated UUID.

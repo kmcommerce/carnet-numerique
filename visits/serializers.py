@@ -80,7 +80,7 @@ class PrescriptionWriteSerializer(serializers.Serializer):
     """Accepts one prescription inside a visit creation payload."""
     drug_name = serializers.CharField(max_length=200)
     dosage = serializers.CharField(max_length=100, allow_blank=True, default="")
-    duration_days = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    duration_days = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=2147483647)
     notes = serializers.CharField(allow_blank=True, default="")
 
 

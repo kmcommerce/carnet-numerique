@@ -8,6 +8,7 @@
   var BATCH_SIZE = 25;
   var syncing = false;
   var pingTimer = null;
+  var authBlocked = false;
 
   function getCookie(name) {
     var m = document.cookie.match(new RegExp("(^|; )" + name + "=([^;]*)"));
@@ -55,6 +56,7 @@
           setChip("offline", pending > 0 ? ("Offline - " + pending + " queued") : "Offline");
           return;
         }
+        if (pending > 0 && authBlocked) { setChip("warn", "Sign in to sync " + pending + " queued"); return; }
         if (pending > 0) { setChip("syncing", "Syncing " + pending + "..."); return; }
         if (failed > 0) { setChip("error", failed + " failed"); return; }
         setChip("ok", "");
@@ -77,9 +79,9 @@
   function drain() {
     if (syncing) return Promise.resolve();
     if (!global.CarnetOutbox || !global.CarnetOutbox.isAvailable()) return Promise.resolve();
+    syncing = true;
     return ping().then(function (online) {
       if (!online) return refreshChip();
-      syncing = true;
       return global.CarnetOutbox.listPending().then(function (items) {
         if (!items.length) return;
         var cursor = 0;
@@ -89,12 +91,23 @@
           cursor += BATCH_SIZE;
           return postBatch(chunk).then(function (res) {
             if (res.status === 401 || res.status === 403) {
+              authBlocked = true;
               setChip("warn", "Sign in to sync " + items.length + " queued");
-              return null;
+              throw new Error("Authentication required");
             }
-            if (!res.ok) return null;
+            if (!res.ok) throw new Error("Sync request failed");
+            authBlocked = false;
             return res.json().then(function (data) {
-              var results = data.results || [];
+              var results = data.results;
+              if (!Array.isArray(results) || results.length !== chunk.length) throw new Error("Incomplete sync reply");
+              var expected = new Map(chunk.map(function (item) { return [item.client_uuid, item.type]; }));
+              var seen = new Set();
+              results.forEach(function (result) {
+                if (!result || !expected.has(result.client_uuid) || expected.get(result.client_uuid) !== result.type ||
+                    seen.has(result.client_uuid) || ["created", "replayed", "error"].indexOf(result.status) < 0 ||
+                    (result.status !== "error" && !Number.isInteger(result.id))) throw new Error("Invalid sync reply");
+                seen.add(result.client_uuid);
+              });
               return results.reduce(function (p, r) {
                 return p.then(function () {
                   if (r.status === "created" || r.status === "replayed") {
@@ -106,7 +119,7 @@
                 });
               }, Promise.resolve());
             });
-          }).catch(function () {}).then(step);
+          }).then(step);
         }
         return step();
       });

@@ -75,16 +75,17 @@ if ("serviceWorker" in navigator) {
     ev.preventDefault();
     var chain = Promise.resolve();
     if (hasOutbox) {
-      chain = chain.then(function () { return CarnetOutbox.listPending(); }).then(function (pending) {
-        if (pending.length > 0) {
-          if (!window.confirm("You have " + pending.length + " queued item(s) that have not synced. Logging out will discard them. Continue?")) return Promise.reject("cancel");
+      chain = chain.then(function () { return CarnetOutbox.countByStatus(); }).then(function (counts) {
+        var unsynced = counts.pending + counts.error;
+        if (unsynced > 0) {
+          if (!window.confirm("You have " + unsynced + " unsynced or failed item(s). Logging out will discard them. Continue?")) return Promise.reject("cancel");
         }
         return CarnetOutbox.clear();
       });
     }
     if (hasCache) chain = chain.then(function () { return CarnetCache.clear(); });
     chain.then(function () { HTMLFormElement.prototype.submit.call(f); })
-         .catch(function (e) { if (e !== "cancel") HTMLFormElement.prototype.submit.call(f); });
+         .catch(function (e) { if (e !== "cancel") window.alert("Could not clear local records. Please retry or contact your administrator before signing out."); });
   });
 })();
 </script>
