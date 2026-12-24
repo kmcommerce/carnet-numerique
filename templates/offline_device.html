@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Offline device / Appareil hors ligne{% endblock %}
+{% block content %}
+<h1>Offline device / Appareil hors ligne</h1>
+{% if device %}
+<p>{{ device.label }} — {% if device.approved %}Approved / Approuvé{% else %}Awaiting approval / En attente d’approbation{% endif %}</p>
+{% if device.approved %}
+<h2>Queued submissions / Dossiers en attente</h2>
+<div id="device-queue" aria-live="polite"></div>
+<script>
+document.addEventListener("DOMContentLoaded", async function () {
+  const root = document.getElementById("device-queue");
+  async function show() {
+    root.replaceChildren();
+    try {
+      const lease = await CarnetVault.ready();
+      const rows = [...await CarnetOutbox.listPending(), ...await CarnetOutbox.listFailed()];
+      if (!rows.length) root.textContent = "No queued submissions / Aucun dossier en attente";
+      for (const item of rows) {
+        const row = document.createElement("p");
+        row.textContent = item.type + " — " + item.created_at + " — " + item.status + " — " + item.client_uuid + " ";
+        if (item.status === "error") {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Retry unchanged / Réessayer";
+          button.addEventListener("click", async () => {
+            try {
+              await CarnetOutbox.update(item.client_uuid, {status:"pending", last_error:null}, lease.scope);
+              await CarnetSync.drain();
+              await show();
+            } catch (_) { root.textContent = "Sign in again / Reconnectez-vous"; }
+          });
+          row.append(button);
+        }
+        root.append(row);
+      }
+    } catch (_) { root.textContent = "Vault locked / Coffre verrouillé"; }
+  }
+  await show();
+});
+</script>
+{% endif %}
+<p>Contact your clinic administrator. Do not clear browser data while there are unsynchronized records.</p>
+<p>Contactez votre administrateur. N’effacez pas les données du navigateur tant que des dossiers ne sont pas synchronisés.</p>
+{% else %}
+<form method="post">
+  {% csrf_token %}
+  <label for="device-label">Device label / Nom de l’appareil</label>
+  <input id="device-label" name="label" maxlength="100" required>
+  <button type="submit">Request approval / Demander l’approbation</button>
+</form>
+{% endif %}
+<p><a href="{% url 'home' %}">Return to clinic / Retour à la clinique</a></p>
+{% endblock %}

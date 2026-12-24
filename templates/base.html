@@ -26,6 +26,7 @@
                 <a href="/">{% tr "nav.home" %}</a>
                 <a href="/patients/new/">{% tr "nav.register_patient" %}</a>
                 <a href="/visits/new/">{% tr "nav.add_visit" %}</a>
+                {% if offline_device_enabled %}<a href="{% url 'offline_device' %}">Offline device / Appareil hors ligne</a>{% endif %}
                 <a href="/about/">{% tr "nav.about" %}</a>
                 <a href="/patient/" target="_blank" rel="noopener">{% tr "nav.patient_portal" %}</a>
                 {% include "partials/offline_chip.html" %}

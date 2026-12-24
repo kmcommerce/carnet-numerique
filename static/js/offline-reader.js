@@ -172,6 +172,7 @@
       window.CarnetCache ? CarnetCache.listPatients() : [],
       window.CarnetCache ? CarnetCache.getRecentList() : []
     ]).then(function (res) {
+      CarnetVault.current();
       var fromPatients = res[0] || [];
       var fromRecent = res[1] || [];
       var seen = {};
@@ -214,6 +215,15 @@
     });
   }
 
+  function lockIfExpired() {
+    try { CarnetVault.current(); } catch (_) {
+      root.replaceChildren(node("p", T("offline.reader.cannot_read"), "muted"));
+    }
+  }
+  window.addEventListener("storage", lockIfExpired);
+  document.addEventListener("visibilitychange", lockIfExpired);
+  setInterval(lockIfExpired, 5000);
+
   // Replace the initial "Loading…" placeholder text with localized text.
   var initial = root.firstChild;
   if (initial && initial.classList && initial.classList.contains("muted")) {
@@ -225,6 +235,7 @@
     var id = Number(m[1]);
     if (window.CarnetCache) {
       CarnetCache.getPatient(id).then(function (rec) {
+        CarnetVault.current();
         if (rec) renderPatient(rec); else renderMissing(id);
       }).catch(function () { renderMissing(id); });
     } else {

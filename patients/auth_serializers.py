@@ -65,6 +65,7 @@ class PatientSignupSerializer(serializers.Serializer):
 
 
 class PatientVerifyOTPSerializer(serializers.Serializer):
+    challenge = serializers.UUIDField()
     phone = serializers.CharField(max_length=40)
     otp = serializers.CharField(max_length=6)
 
@@ -80,7 +81,7 @@ class PatientVerifyOTPSerializer(serializers.Serializer):
         except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
             raise serializers.ValidationError({"otp": "Invalid or expired code."})
 
-        if not patient.verify_otp(otp):
+        if not patient.verify_otp(otp, challenge=data["challenge"]):
             raise serializers.ValidationError({"otp": "Invalid or expired code."})
 
         data["patient"] = patient

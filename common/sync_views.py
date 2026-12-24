@@ -42,7 +42,7 @@ def sync_batch(request):
     from common.vault import vault_scope
     from django.utils.crypto import constant_time_compare
     scope = request.headers.get("X-Carnet-Scope")
-    if scope and not constant_time_compare(scope, vault_scope(request.user) or ""):
+    if scope and not constant_time_compare(scope, vault_scope(request.user, request.COOKIES.get("carnet_device")) or ""):
         return Response({"detail": "Offline account changed."}, status=403)
     data = request.data or {}
     items = data.get("items") if isinstance(data, dict) else None

@@ -145,6 +145,7 @@ def signup_view(request):
 
                     # Store patient_id in session for the OTP verify step
                     request.session["signup_patient_id"] = patient.id
+                    request.session["signup_challenge"] = str(patient.portal_otp_challenge)
                     return redirect("patient_portal:verify_otp")
 
     return render(request, "patient_portal/signup.html", {
@@ -174,7 +175,7 @@ def verify_otp_view(request):
 
         if not otp:
             error = t("err.otp_required")
-        elif not patient.verify_otp(otp):
+        elif not request.session.get("signup_challenge") or not patient.verify_otp(otp, challenge=request.session["signup_challenge"]):
             error = t("err.otp_invalid_resend")
         else:
             # Success: clear OTP, mark session as logged in, remove signup flag
@@ -183,6 +184,7 @@ def verify_otp_view(request):
             request.session["patient_id"] = patient.id
             request.session["patient_auth_version"] = patient.portal_auth_version
             request.session.pop("signup_patient_id", None)
+            request.session.pop("signup_challenge", None)
             return redirect("patient_portal:dashboard")
 
     return render(request, "patient_portal/verify_otp.html", {
@@ -203,12 +205,16 @@ def resend_otp_view(request):
     except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         return redirect("patient_portal:signup")
 
-    otp = patient.generate_otp()
+    otp = patient.generate_otp(challenge=request.session.get("signup_challenge"))
     if not otp:
         return redirect("patient_portal:verify_otp")
     from common.sms import send_sms
     message = t("sms_otp_resend", code=otp)
-    send_sms(patient.phone, message)
+    request.session["signup_challenge"] = str(patient.portal_otp_challenge)
+    if not send_sms(patient.phone, message):
+        from django.contrib import messages
+        messages.error(request, "Verification delivery unavailable.")
+        return redirect("patient_portal:verify_otp")
 
     from django.contrib import messages
     messages.info(request, t("msg.otp_sent"))

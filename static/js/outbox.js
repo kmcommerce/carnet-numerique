@@ -46,8 +46,10 @@
   global.CarnetOutbox={
     isAvailable:()=>vault.available(),
     uuid:()=>crypto.randomUUID(),
-    enqueue:async(type,payload,id)=>{
-      const v=await vault.ready(), uid=id||crypto.randomUUID(), previous=await get("outbox","client_uuid",uid);
+    enqueue:async(type,payload,id,scope)=>{
+      const v=await vault.ready();
+      if(scope && v.scope!==scope) throw new Error("Account changed");
+      const uid=id||crypto.randomUUID(), previous=await get("outbox","client_uuid",uid);
       if(previous) {
         if(previous.type!==type || JSON.stringify(previous.payload)!==JSON.stringify(payload)) throw new Error("Queued submission changed");
         return previous;

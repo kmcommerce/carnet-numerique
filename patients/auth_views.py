@@ -94,6 +94,7 @@ def signup(request):
     return Response({
         "message": "Enter the verification code sent to your phone to activate your account.",
         "sms_sent": sms_sent,
+        "challenge": str(patient.portal_otp_challenge),
         "phone_masked": f"{patient.phone[:2]}****{patient.phone[-2:]}",
     }, status=status.HTTP_201_CREATED)
 

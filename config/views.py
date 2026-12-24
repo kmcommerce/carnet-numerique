@@ -70,6 +70,7 @@ def home(request):
             "is_search": True,
             "staff_member": staff_member,
             "is_owner": is_owner,
+            "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
         })
 
     today = date.today()
@@ -94,6 +95,7 @@ def home(request):
         "is_search": False,
         "staff_member": staff_member,
         "is_owner": is_owner,
+            "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
         "today": today,
         "today_visits": today_visits,
         "recent_patients": recent_patients,
@@ -125,6 +127,11 @@ def patient_detail(request, patient_id):
     })
 
 
+def _offline_scope(request):
+    from common.vault import vault_scope
+    return vault_scope(request.user, request.COOKIES.get("carnet_device")) or ""
+
+
 def _form_uuid(request):
     import uuid
     from django.core.exceptions import SuspiciousOperation
@@ -153,7 +160,7 @@ def patient_new(request):
             if field not in form.errors:
                 for error in errors:
                     form.add_error(field if field in form.fields else None, error)
-    return render(request, "patients/new.html", {"form": form, "client_uuid": uid})
+    return render(request, "patients/new.html", {"form": form, "client_uuid": uid, "offline_scope": _offline_scope(request)})
 
 
 @clinical_required
@@ -186,7 +193,7 @@ def visit_new(request):
             return redirect("patient_detail", patient_id=patient.id)
         form.add_error(None, "Visit could not be saved; review the submission.")
     return render(request, "visits/new.html", {"patient": patient, "form": form, "formset": formset,
-                  "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid})
+                  "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid, "offline_scope": _offline_scope(request)})
 
 
 @clinical_required

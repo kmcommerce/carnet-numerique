@@ -20,3 +20,7 @@ def require_isolated_database():
     for model in (Patient, Visit, Facility, Staff, LabResult, Prescription, Vaccination):
         if model.objects.filter(is_test_data=False).exists():
             raise CommandError("Database contains non-test records; refusing operation.")
+
+    from common.models import OfflineDevice
+    if OfflineDevice.objects.exists():
+        raise CommandError("Offline device enrollments present; reconcile and retire the isolated database instead.")

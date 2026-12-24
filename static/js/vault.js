@@ -6,24 +6,29 @@
   function scopeCookie() {
     return (document.cookie.match(/(?:^|; )carnet_scope=([^;]*)/) || [])[1];
   }
+  function sessionCookie() { return (document.cookie.match(/(?:^|; )carnet_lease_session=([^;]*)/) || [])[1]; }
+  const lockedSession = "carnet-locked-session";
   function lock() {
+    if (sessionCookie()) localStorage.setItem(lockedSession, sessionCookie());
     sessionStorage.removeItem(slot);
     localStorage.setItem(marker, String(Date.now()));
   }
   function lease() {
     let v;
     try { v = JSON.parse(sessionStorage.getItem(slot)); } catch (_) {}
-    if (!v || v.scope !== scopeCookie() || v.expires <= Date.now() ||
+    if (!v || v.scope !== scopeCookie() || (v.session && v.session !== sessionCookie()) || v.expires <= Date.now() ||
         v.issued < Number(localStorage.getItem(marker) || 0)) { sessionStorage.removeItem(slot); throw new Error("Offline vault locked"); }
     return v;
   }
   async function refresh() {
+    if (sessionCookie() && localStorage.getItem(lockedSession) === sessionCookie()) throw new Error("Sign out online and sign in again to unlock");
     if (!fetching) fetching = fetch("/api/v1/offline-lease/", {credentials:"same-origin", cache:"no-store"})
       .then(async res => {
-        if (!res.ok) { lock(); throw new Error("Offline access denied"); }
+        if (!res.ok) { sessionStorage.removeItem(slot); throw new Error("Offline access denied"); }
         const v = await res.json();
         if (v.scope !== scopeCookie()) throw new Error("Account changed");
         v.issued = Date.now();
+        v.session = sessionCookie();
         sessionStorage.setItem(slot, JSON.stringify(v));
         return v;
       }).finally(() => { fetching = null; });

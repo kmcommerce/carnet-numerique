@@ -9,9 +9,9 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Staff
 from audit.models import AuditLog
-from common.models import OperationReceipt
+from common.models import OperationReceipt, OfflineDevice
 from common.sms import send_sms
-from common.vault import vault_scope
+from common.vault import vault_scope, device_digest
 from facilities.models import Facility
 from patients.models import Patient, PatientAccess
 from patients.auth_views import _issue_jwt, _patient_from_token
@@ -59,6 +59,7 @@ class CriticalHardeningTests(APITestCase):
         self.client.force_login(manager)
         self.client.force_authenticate(manager)
         self.assertEqual(self.client.get("/admin-portal/").status_code, 403)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
         self.assertEqual(self.client.get("/api/v1/reports/").status_code, 403)
 
     def test_receipt_actor_digest_and_audit(self):
@@ -86,6 +87,7 @@ class CriticalHardeningTests(APITestCase):
     def test_otp_unverified_attempt_limit_purpose_and_revocation(self):
         code = self.p.generate_otp("signup", "Original123!")
         self.assertFalse(self.p.check_portal_password("Original123!"))
+        self.assertFalse(self.p.verify_otp(code, challenge=uuid.uuid4()))
         self.assertIsNone(self.p.generate_otp("signup", "Another123!"))
         self.assertFalse(self.p.verify_otp(code, "reset", "Another123!"))
         wrong = "000000" if code != "000000" else "111111"
@@ -108,14 +110,51 @@ class CriticalHardeningTests(APITestCase):
             self.assertFalse(self.p.verify_otp("000000"))
         self.assertFalse(self.p.verify_otp(code))
 
+    @patch("patients.auth_views.send_sms", return_value=True)
+    def test_signup_api_requires_matching_challenge_and_verification(self, mocked_sms):
+        self.client.force_authenticate(None)
+        signup = self.client.post("/api/v1/patients/auth/signup/", {
+            "phone":self.p.phone, "patient_code":self.p.patient_code, "password":"Original123!"
+        }, format="json")
+        self.assertEqual(signup.status_code, 201)
+        code = mocked_sms.call_args.args[1].split("code is ")[1].split(".")[0]
+        login = {"phone":self.p.phone, "password":"Original123!"}
+        self.assertEqual(self.client.post("/api/v1/patients/auth/login/", login, format="json").status_code, 400)
+        verify = {"phone":self.p.phone, "otp":code, "challenge":str(uuid.uuid4())}
+        self.assertEqual(self.client.post("/api/v1/patients/auth/verify-otp/", verify, format="json").status_code, 400)
+        verify["challenge"] = signup.data["challenge"]
+        self.assertEqual(self.client.post("/api/v1/patients/auth/verify-otp/", verify, format="json").status_code, 200)
+        self.assertEqual(self.client.post("/api/v1/patients/auth/login/", login, format="json").status_code, 200)
+
+    @override_settings(OFFLINE_MANAGED_DEVICES=True)
+    def test_device_enrollment_requires_approval(self):
+        self.client.force_login(self.u)
+        self.client.cookies["django_language"] = "en"
+        result = self.client.post("/offline-device/", {"label":"Clinic tablet"})
+        self.assertEqual(result.status_code, 302)
+        self.assertTrue(result.cookies["carnet_device"]["httponly"])
+        self.assertFalse(OfflineDevice.objects.get().approved)
+        self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 403)
+        OfflineDevice.objects.update(approved=True)
+        self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 200)
+
     @override_settings(OFFLINE_MANAGED_DEVICES=True)
     def test_vault_account_binding_and_sync_rejection(self):
         self.client.force_login(self.u)
+        token = "synthetic-device-token"
+        self.client.cookies["carnet_device"] = token
+        self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 403)
+        device = OfflineDevice.objects.create(user=self.u, facility=self.a, token_digest=device_digest(token), label="Test device", approved=True)
         response = self.client.get("/api/v1/offline-lease/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["scope"], vault_scope(self.u))
+        self.assertEqual(response.json()["scope"], vault_scope(self.u, token))
+        device.approved = False
+        device.save()
+        self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 403)
+        device.approved = True
+        device.save()
         self.client.force_authenticate(self.other)
-        response = self.client.post("/api/v1/sync/", {"items":[]}, format="json", HTTP_X_CARNET_SCOPE=vault_scope(self.u))
+        response = self.client.post("/api/v1/sync/", {"items":[]}, format="json", HTTP_X_CARNET_SCOPE=vault_scope(self.u, token))
         self.assertEqual(response.status_code, 403)
 
     @override_settings(OFFLINE_MANAGED_DEVICES=False)

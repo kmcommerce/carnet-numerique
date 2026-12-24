@@ -256,7 +256,7 @@ class Command(BaseCommand):
                         "is_active": True,
                     },
                 )
-                if was_created:
+                if was_created or user.has_usable_password():
                     user.set_unusable_password()
                     user.save()
 
