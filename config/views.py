@@ -128,13 +128,15 @@ def patient_detail(request, patient_id):
         .order_by("-visit__visit_date", "-created_at")[:20]
     )
     vaccinations = vaccination_queryset(request.user).filter(patient=patient).order_by("-date_given")[:20]
+    from labs.models import LabResult
+    lab_results = LabResult.objects.filter(visit__in=visit_queryset(request.user).filter(patient=patient), is_test_data=patient.is_test_data).select_related("visit").order_by("-created_at")[:30]
     qr_data_uri = _patient_qr_data_uri(patient)
 
     audit(request, AuditLog.Action.VIEW, patient=patient, description=f"view patient {patient.patient_code}")
 
     return render(request, "patients/detail.html", {
         "patient": patient, "visits": visits, "prescriptions": prescriptions,
-        "vaccinations": vaccinations, "qr_data_uri": qr_data_uri,
+        "vaccinations": vaccinations, "lab_results": lab_results, "qr_data_uri": qr_data_uri,
     })
 
 
@@ -209,7 +211,7 @@ def visit_new(request):
         if result["status"] != "error":
             messages.success(request, t("msg.visit_recorded", last=patient.last_name, first=patient.first_name))
             return redirect("patient_detail", patient_id=patient.id)
-        form.add_error(None, "Visit could not be saved; review the submission.")
+        form.add_error(None, t("intake.lab_validation") if "lab_results" in result.get("errors", {}) else "Visit could not be saved; review the submission.")
     return render(request, "visits/new.html", {"patient": patient, "form": form, "formset": formset,
                   "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid, "offline_scope": _offline_scope(request), "nursing_only": bool(active_staff(request.user) and active_staff(request.user).role == "nurse" and not request.user.is_superuser)})
 
@@ -410,3 +412,14 @@ def offline_patient_page(request):
         },
     }
     return render(request, "offline_patient.html", {"offline_i18n": payload})
+
+from django.contrib.auth.forms import AuthenticationForm
+
+class PilotAuthenticationForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        from accounts.policy import role_enabled
+        from django.core.exceptions import ValidationError
+        staff = getattr(user, "staff_profile", None)
+        if staff and not role_enabled(staff.role):
+            raise ValidationError(t("staff.pilot_reserved"), code="role_reserved")

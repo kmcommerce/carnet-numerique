@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 from accounts.models import Staff
-from accounts.policy import credentials_current
+from accounts.policy import credentials_current, role_enabled
 from accounts.reviews import record_review
 
 class InvitationToken(PasswordResetTokenGenerator):
@@ -23,7 +23,7 @@ class InvitationToken(PasswordResetTokenGenerator):
 invitation_token = InvitationToken()
 
 def ready(staff):
-    return (staff.activation_required and not staff.approval_pending and not staff.suspended_at and staff.facility.is_active
+    return (role_enabled(staff.role) and staff.activation_required and not staff.approval_pending and not staff.suspended_at and staff.facility.is_active
             and staff.facility.approved_at and staff.user.email and not staff.user.is_active
             and not staff.user.is_superuser and not staff.user.is_staff and credentials_current(staff))
 

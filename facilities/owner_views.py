@@ -17,7 +17,7 @@ from django.urls import reverse
 from uuid import uuid4
 from facilities.models import Facility, Region
 from accounts.models import Staff, UserProfile, OwnerProfile
-from accounts.policy import PERSONNEL_ROLES, PROFESSIONAL_ROLES, credentials_current
+from accounts.policy import PERSONNEL_ROLES, PROFESSIONAL_ROLES, credentials_current, enabled_roles, role_enabled
 from accounts.reviews import record_review
 
 User = get_user_model()
@@ -137,7 +137,7 @@ def owner_login(request):
 
 ROLE_FIELD = Staff._meta.get_field("role")
 def allowed_roles(owner):
-    return PERSONNEL_ROLES + (("manager",) if owner.role == "owner" else ())
+    return enabled_roles(PERSONNEL_ROLES) + (("manager",) if owner.role == "owner" else ())
 
 def role_choices(owner):
     return [(key, label) for key, label in Staff.Role.choices if key in allowed_roles(owner)]
@@ -235,12 +235,13 @@ def owner_dashboard(request):
     members = list(members)
     for member in members:
         member.credentials_current = credentials_current(member)
+        member.role_enabled = role_enabled(member.role)
     return render(
         request,
         "staff/owner/dashboard.html",
         {"facility": facility, "members": members, "is_approved": facility.is_active and facility.approved_at,
          "owner": owner, "manageable_roles": allowed_roles(owner), "facilities": _managed_facilities(owner), "pending_count": sum(m.approval_pending for m in members),
-         "active_count": sum(bool(facility.is_active and facility.approved_at and m.user.is_active and not m.approval_pending and not m.activation_required and not m.suspended_at and m.credentials_current) for m in members)},
+         "active_count": sum(bool(facility.is_active and facility.approved_at and m.user.is_active and not m.approval_pending and not m.activation_required and not m.suspended_at and m.credentials_current and m.role_enabled) for m in members)},
     )
 
 

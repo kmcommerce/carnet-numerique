@@ -99,6 +99,27 @@ class OnboardingTests(TestCase):
         fresh.get("/language/en/?next=/")
         self.assertContains(fresh.get("/"), "I am a facility owner")
 
+    def test_owner_and_manager_cannot_nominate_reserved_roles(self):
+        owner = self.register_owner()
+        facility = owner.facility
+        facility.is_active = True
+        facility.approved_at = timezone.now()
+        facility.save()
+        manager_user = self.user_model.objects.create_user("qa-manager", password=self.password)
+        UserProfile.objects.create(user=manager_user, test_mode=True)
+        Staff.objects.create(user=manager_user, role="manager", facility=facility, is_test_data=True)
+        for user in (owner.user, manager_user):
+            self.client.force_login(user)
+            url = reverse("owner_personnel_new") + f"?facility={facility.pk}"
+            response = self.client.get(url)
+            self.assertNotContains(response, 'value="pharmacist"')
+            self.assertNotContains(response, 'value="lab_technician"')
+            for role in ("pharmacist", "lab_technician"):
+                response = self.client.post(url, {"full_name":"Reserved QA", "email":role+"@example.invalid",
+                    "role": role, "credential_number":"QA", "credential_authority":"QA"})
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(Staff.objects.filter(role=role).exists())
+
     def test_pending_owner_can_relogin_and_submit_staff_but_not_treat_patients(self):
         owner = self.register_owner()
         self.assertFalse(owner.facility.is_active)

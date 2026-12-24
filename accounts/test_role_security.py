@@ -58,6 +58,93 @@ class RoleSecurityTests(TestCase):
         self.assertEqual(self.sync("vaccination", {"visit_id":self.visit.pk,"vaccine_name":"Synthetic","date_given":timezone.localdate().isoformat()}).json()["results"][0]["status"], "created")
         self.assertNotContains(self.client.get("/visits/new/?patient_id="+str(self.patient.pk)), 'name="diagnosis"')
 
+    def test_nurse_can_transcribe_existing_result_during_intake(self):
+        nurse = self.staff("nurse")
+        self.login(nurse.user)
+        body = {"patient_id": self.patient.pk, "facility_id": self.a.pk, "visit_date": timezone.now().isoformat()}
+        for lab in ({"test_name": "QA result", "result_value": "7"}, {"test_name": "QA result", "reported_source": "QA report"}):
+            self.assertEqual(self.sync("visit", {**body, "lab_results": [lab]}).json()["results"][0]["status"], "error")
+        self.assertFalse(LabResult.objects.exists())
+        lab = {"test_name": "QA result", "result_value": "7", "unit": "QA units", "reported_source": "Synthetic lab report"}
+        self.assertEqual(self.sync("visit", {**body, "lab_results": [lab]}).json()["results"][0]["status"], "created")
+        result = LabResult.objects.get()
+        self.assertEqual(result.reported_source, lab["reported_source"])
+        self.assertEqual(result.visit.staff, nurse.user)
+        self.assertEqual(result.visit.patient, self.patient)
+        self.assertEqual(self.client.get(f"/api/v1/visits/{result.visit_id}/").json()["lab_results"][0]["reported_source"], lab["reported_source"])
+        detail = self.client.get(f"/patients/{self.patient.pk}/")
+        self.assertContains(detail, "Synthetic lab report")
+        self.assertContains(detail, "Reported result")
+        page = self.client.get(f"/visits/new/?patient_id={self.patient.pk}")
+        self.assertContains(page, 'data-formset="lab_results"')
+        self.assertContains(page, "reported_source")
+        self.assertNotContains(page, 'name="diagnosis"')
+        # No independent direct lab submission or another patient's record.
+        self.assertEqual(self.sync("lab_result", {**lab, "visit_id": self.visit.pk}).json()["results"][0]["status"], "error")
+        self.assertEqual(self.client.get(f"/patients/{self.other.pk}/").status_code, 404)
+
+    def test_nurse_web_intake_saves_supplied_lab_result(self):
+        nurse = self.staff("nurse")
+        self.login(nurse.user)
+        url = f"/visits/new/?patient_id={self.patient.pk}"
+        data = {"client_uuid": str(uuid.uuid4()), "facility": self.a.pk, "visit_date": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+                "notes":"Synthetic intake", "prescriptions-TOTAL_FORMS":"0", "prescriptions-INITIAL_FORMS":"0",
+                "lab_results-TOTAL_FORMS":"1", "lab_results-INITIAL_FORMS":"0",
+                "vaccinations-TOTAL_FORMS":"0", "vaccinations-INITIAL_FORMS":"0",
+                "lab_results-0-test_name":"Synthetic test", "lab_results-0-result_value":"QA"}
+        response = self.client.post(url, data)
+        self.assertContains(response, "Nurses must also enter")
+        self.assertFalse(LabResult.objects.exists())
+        data["lab_results-0-reported_source"] = "Synthetic report"
+        self.assertRedirects(self.client.post(url, data), f"/patients/{self.patient.pk}/")
+        lab = LabResult.objects.get()
+        self.assertEqual(lab.reported_source, "Synthetic report")
+        self.assertEqual(lab.visit.staff_id, nurse.user_id)
+
+    def test_reserved_specialists_cannot_activate_or_use_existing_sessions(self):
+        from accounts.invitations import ready
+        from admin_portal.csv_import import validate_row
+        from common.permissions import active_staff
+        for role in ("lab_technician", "pharmacist"):
+            staff = self.staff(role)
+            self.login(staff.user)
+            self.assertIsNone(active_staff(staff.user))
+            self.assertEqual(self.client.get("/staff/workbench/").status_code, 403)
+            self.assertEqual(self.client.post("/staff/workbench/", {"visit_id": self.visit.pk}).status_code, 403)
+            self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 403)
+            self.assertEqual(self.client.post("/api/v1/token/", {"username": staff.user.username, "password": self.password}).status_code, 401)
+            self.assertTrue(validate_row({"username":"new", "first_name":"Test", "last_name":"Staff", "facility_code":"A", "role": role, "email":"qa@example.invalid"}, set(), {"A": self.a}))
+            self.login(self.admin)
+            staff.approval_pending = True
+            staff.activation_required = True
+            staff.save()
+            staff.user.is_active = False
+            staff.user.save()
+            self.assertFalse(ready(staff))
+            self.assertEqual(self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), {"verified":"yes", "verification_reference":"QA"}).status_code, 403)
+            staff.refresh_from_db()
+            self.assertTrue(staff.approval_pending)
+            self.assertFalse(staff.user.is_active)
+        self.assertNotContains(self.client.get(reverse("admin_portal:staff_create")), 'value="pharmacist"')
+        self.assertNotContains(self.client.get(reverse("admin_portal:staff_create")), 'value="lab_technician"')
+
+    def test_patient_portal_shows_own_lab_and_prescriptions_only(self):
+        for pt, visit, label in ((self.patient, self.visit, "Visible"), (self.other, self.outside, "Hidden")):
+            LabResult.objects.create(visit=visit, test_name=f"{label} test", result_value="QA", reported_source=f"{label} report")
+            Prescription.objects.create(visit=visit, drug_name=f"{label} medicine")
+        self.patient.portal_verified_at = timezone.now()
+        self.patient.save(update_fields=["portal_verified_at"])
+        session = self.client.session
+        session["patient_id"] = self.patient.pk
+        session["patient_auth_version"] = self.patient.portal_auth_version
+        session.save()
+        result = self.client.get("/patient/")
+        self.assertContains(result, "Visible test")
+        self.assertContains(result, "Visible report")
+        self.assertContains(result, "Visible medicine")
+        self.assertNotContains(result, "Hidden test")
+        self.assertNotContains(result, "Hidden medicine")
+
     def test_reception_only_registration_and_scoped_minimal_search(self):
         staff = self.staff("receptionist")
         self.login(staff.user)
@@ -71,6 +158,7 @@ class RoleSecurityTests(TestCase):
         self.assertRedirects(response, reverse("staff_workbench"))
         self.assertTrue(PatientAccess.objects.filter(patient__first_name="Reception", facility=self.a).exists())
 
+    @override_settings(ENABLE_SPECIALIST_WORKSPACES=True)
     def test_lab_scoped_result_not_full_history(self):
         self.login(self.staff("lab_technician").user)
         self.assertEqual(self.client.get("/api/v1/visits/").status_code, 403)
@@ -81,6 +169,7 @@ class RoleSecurityTests(TestCase):
         self.assertEqual(LabResult.objects.filter(visit=self.visit).count(), 1)
         self.assertEqual(self.client.post("/staff/workbench/", {**data,"visit_id":self.outside.pk,"client_uuid":str(uuid.uuid4())}).status_code, 404)
 
+    @override_settings(ENABLE_SPECIALIST_WORKSPACES=True)
     def test_pharmacy_dispensing_once_and_cannot_prescribe(self):
         p = Prescription.objects.create(visit=self.visit, drug_name="Synthetic drug")
         other = Prescription.objects.create(visit=self.outside, drug_name="Other drug")

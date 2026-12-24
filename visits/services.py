@@ -38,9 +38,12 @@ def create_visit_idempotent(user, payload, client_uuid=None):
     data = write.validated_data
     staff = clinical_staff(user)
     if not user.is_superuser and staff and staff.role == "nurse":
-        if data.get("diagnosis") or data.get("prescriptions") or data.get("lab_results"):
+        if data.get("diagnosis") or data.get("prescriptions"):
             return {"status": "error", "visit": None, "http_status": 403,
-                    "errors": {"_": ["Nursing encounters may contain nursing notes and vaccinations, not diagnoses, prescriptions or laboratory results."]}}
+                    "errors": {"_": ["Nursing encounters may contain nursing notes and vaccinations, not diagnoses or prescriptions."]}}
+
+        if any(not lab.get("reported_source") or not lab.get("result_value") for lab in data.get("lab_results", [])):
+            return {"status": "error", "visit": None, "errors": {"lab_results": ["Nursing intake requires an existing result and its source."]}}
 
     try:
         patient = patient_queryset(user).get(pk=data["patient_id"])
@@ -94,6 +97,7 @@ def create_visit_idempotent(user, payload, client_uuid=None):
                     result_value=lab.get("result_value", ""),
                     unit=lab.get("unit", ""),
                     result_date=lab.get("result_date"),
+                    reported_source=lab.get("reported_source", ""),
                     notes=lab.get("notes", ""),
                     is_test_data=visit.is_test_data,
                 )

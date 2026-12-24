@@ -34,7 +34,8 @@
         </div>
         <div class="field">
             <label>Role</label>
-            <select name="role">
+            <select name="role" required>
+                <option value="" {% if not current_role_enabled %}selected{% endif %} disabled>Choose an available role</option>
                 {% for code, label in roles %}
                     <option value="{{ code }}" {% if staff and staff.role == code %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}

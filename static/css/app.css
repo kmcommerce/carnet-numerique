@@ -421,3 +421,30 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .member-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:740px){.role-grid{grid-template-columns:1fr}.role-card{min-height:0;padding:20px;gap:9px}.portal-main{padding:24px 16px 48px}.portal-header{padding:14px 16px}.dashboard-hero{padding:20px}.member-list li{grid-template-columns:1fr}.portal-nav{gap:10px}.stats-grid{gap:8px}.stat-card{padding:12px;min-height:96px}.stat-card span{font-size:12px}.stat-card strong{font-size:25px}.card{padding:16px}.patient-list th:nth-child(3),.patient-list td:nth-child(3){display:none}.dashboard-table th,.dashboard-table td{padding:9px 6px}.dashboard-table{font-size:13px}}
 @media(max-width:440px){.language-grid{grid-template-columns:1fr}.portal-intro{margin:8px 0 22px}.structured-form .row{grid-template-columns:1fr}.stat-card{padding:10px;min-height:93px}.patient-list th:nth-child(2),.patient-list td:nth-child(2){max-width:104px}.dashboard-table .badge{white-space:normal}.search-form input[type=search]{min-width:0;flex-basis:100%}.dashboard-table .btn{white-space:normal}}
+
+/* Pilot clinical intake and coherent portal controls. */
+.intake-labs{border:1px solid #c3d8e9;border-left:4px solid #24639b;background:#f1f7fc;border-radius:12px;padding:20px;margin:24px 0}
+.intake-labs h2{color:#174c86;margin:0 0 6px}
+.intake-guidance{border-radius:8px;background:#fff;padding:12px;color:#254760;border:1px solid #d0e0ee}
+.intake-labs .formset-row{background:#fff;border:1px solid #d1e1ec;border-radius:10px;padding:14px;margin:12px 0}
+.record-item{padding:14px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.record-item:last-child{border-bottom:0}
+.record-item p{margin:6px 0 0}
+.record-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline}
+.result-value{font-weight:700;color:#174c86}
+.specialist-record{padding:18px 0}
+.specialist-record form{display:grid;gap:12px;max-width:620px}
+.specialist-record input:not([type=hidden]),.specialist-record textarea,.staff-actions input:not([type=checkbox]){display:block;width:100%;padding:9px;border:1px solid #b9cbc4;border-radius:7px;font:inherit}
+.specialist-record form button,.search-form button{background:var(--primary);color:#fff;border:0;border-radius:8px;padding:12px 18px;cursor:pointer;font:inherit;font-weight:650}
+.patient-main .hero{background:linear-gradient(115deg,#09584f,#087e76);border-radius:16px;padding:24px;color:#fff;margin-bottom:20px}
+.patient-main .hero h1{margin:0 0 6px;line-height:1.2;color:#fff}
+.patient-main .hero .date{color:#e2f4ee}
+.staff-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;align-items:end}
+.staff-actions{min-width:220px;white-space:normal;text-align:left}
+.staff-actions details{margin-top:10px;border:1px solid var(--border);border-radius:8px;padding:8px;background:#f7faf9}
+.staff-actions summary{cursor:pointer;color:#174c86;font-weight:650}
+.staff-actions label{display:block;margin:8px 0;font-size:13px}
+.staff-actions .btn{margin:3px 0}
+.staff-roster .data-table th,.staff-roster .data-table td{display:table-cell;vertical-align:top}
+.admin-main{min-width:0}
+@media(max-width:740px){.intake-labs{padding:14px}.staff-roster .data-table{min-width:800px}.app-nav{gap:10px}.patient-main .hero{padding:18px}.staff-actions{min-width:200px}}

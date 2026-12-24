@@ -17,7 +17,7 @@
     </div>
 </div>
 
-<form method="post" class="card" id="visit-form" data-offline-scope="{{ offline_scope }}" data-patient-id="{{ patient.id }}">
+<form method="post" class="card" id="visit-form" data-offline-scope="{{ offline_scope }}" data-patient-id="{{ patient.id }}" data-nursing-only="{{ nursing_only|yesno:'true,false' }}" data-lab-validation="{% tr 'intake.lab_validation' %}">
     {% csrf_token %}
     <input type="hidden" name="client_uuid" value="{{ client_uuid }}">
 
@@ -57,6 +57,64 @@
         <div class="help">{% tr "visit.notes_help" %}</div>
         {% if form.notes.errors %}<div class="error">{{ form.notes.errors }}</div>{% endif %}
     </div>
+
+    <section class="intake-labs">
+    <h2>{% tr "intake.lab_heading" %}</h2>
+    <p class="muted">{% tr "intake.lab_prompt" %}</p>
+    {% if nursing_only %}<p class="intake-guidance">{% tr "intake.nurse_lab_help" %}</p>{% endif %}
+    <div data-formset="lab_results">
+        {{ lab_formset.management_form }}
+        <div data-rows>
+            {% for lf in lab_formset %}
+                <div class="formset-row">
+                    {{ lf.id }}
+                    <div class="form-grid-4">
+                        <div class="field">
+                            <label for="{{ lf.test_name.id_for_label }}">{% tr "work.test" %}</label>
+                            {{ lf.test_name }}
+                            {% if lf.test_name.errors %}<div class="error">{{ lf.test_name.errors }}</div>{% endif %}
+                        </div>
+                        <div class="field">
+                            <label for="{{ lf.result_value.id_for_label }}">{% tr "work.result" %}</label>
+                            {{ lf.result_value }}{{ lf.result_value.errors }}
+                        </div>
+                        <div class="field">
+                            <label>{% tr "work.unit" %}</label>
+                            {{ lf.unit }}
+                        </div>
+                        <div class="field">
+                            <label>{% tr "intake.result_date" %}</label>
+                            {{ lf.result_date }}
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="{{ lf.reported_source.id_for_label }}">{% tr "intake.lab_source" %}</label>
+                        {{ lf.reported_source }}{{ lf.reported_source.errors }}
+                    </div>
+                    <div class="field">
+                        <label>{% tr "visit.notes_short" %}</label>
+                        {{ lf.notes }}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <button type="button" class="btn btn-secondary" data-add-row>{% tr "intake.add_lab" %}</button>
+        <template data-template>
+            <div class="formset-row">
+                <div class="form-grid-4">
+                    <div class="field"><label>{% tr "work.test" %}</label><input type="text" name="lab_results-__prefix__-test_name" id="id_lab_results-__prefix__-test_name" placeholder="e.g. 'Hemoglobin'"></div>
+                    <div class="field"><label>{% tr "work.result" %}</label><input type="text" name="lab_results-__prefix__-result_value" id="id_lab_results-__prefix__-result_value" placeholder="e.g. '12.5'"></div>
+                    <div class="field"><label>{% tr "work.unit" %}</label><input type="text" name="lab_results-__prefix__-unit" id="id_lab_results-__prefix__-unit" placeholder="e.g. 'g/dL'"></div>
+                    <div class="field"><label>{% tr "intake.result_date" %}</label><input type="datetime-local" name="lab_results-__prefix__-result_date" id="id_lab_results-__prefix__-result_date"></div>
+                </div>
+                <div class="field"><label>{% tr "intake.lab_source" %}</label><input type="text" maxlength="200" name="lab_results-__prefix__-reported_source" id="id_lab_results-__prefix__-reported_source"></div>
+                <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="lab_results-__prefix__-notes" id="id_lab_results-__prefix__-notes" placeholder="optional"></div>
+                <input type="hidden" name="lab_results-__prefix__-id" id="id_lab_results-__prefix__-id">
+            </div>
+        </template>
+    </div>
+
+    </section>
 
     {% if not nursing_only %}
     <div class="field">
@@ -110,58 +168,10 @@
         </template>
     </div>
 
-    <h2>Lab results</h2>
-    <p class="muted small">Optional — one row per test. Leave blank to skip.</p>
-    <div data-formset="lab_results">
-        {{ lab_formset.management_form }}
-        <div data-rows>
-            {% for lf in lab_formset %}
-                <div class="formset-row">
-                    {{ lf.id }}
-                    <div class="form-grid-4">
-                        <div class="field">
-                            <label>Test</label>
-                            {{ lf.test_name }}
-                            {% if lf.test_name.errors %}<div class="error">{{ lf.test_name.errors }}</div>{% endif %}
-                        </div>
-                        <div class="field">
-                            <label>Result</label>
-                            {{ lf.result_value }}
-                        </div>
-                        <div class="field">
-                            <label>Unit</label>
-                            {{ lf.unit }}
-                        </div>
-                        <div class="field">
-                            <label>Date</label>
-                            {{ lf.result_date }}
-                        </div>
-                    </div>
-                    <div class="field">
-                        <label>Notes</label>
-                        {{ lf.notes }}
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-        <button type="button" class="btn btn-secondary" data-add-row>+ Add another lab</button>
-        <template data-template>
-            <div class="formset-row">
-                <div class="form-grid-4">
-                    <div class="field"><label>Test</label><input type="text" name="lab_results-__prefix__-test_name" id="id_lab_results-__prefix__-test_name" placeholder="e.g. 'Hemoglobin'"></div>
-                    <div class="field"><label>Result</label><input type="text" name="lab_results-__prefix__-result_value" id="id_lab_results-__prefix__-result_value" placeholder="e.g. '12.5'"></div>
-                    <div class="field"><label>Unit</label><input type="text" name="lab_results-__prefix__-unit" id="id_lab_results-__prefix__-unit" placeholder="e.g. 'g/dL'"></div>
-                    <div class="field"><label>Date</label><input type="datetime-local" name="lab_results-__prefix__-result_date" id="id_lab_results-__prefix__-result_date"></div>
-                </div>
-                <div class="field"><label>Notes</label><input type="text" name="lab_results-__prefix__-notes" id="id_lab_results-__prefix__-notes" placeholder="optional"></div>
-                <input type="hidden" name="lab_results-__prefix__-id" id="id_lab_results-__prefix__-id">
-            </div>
-        </template>
-    </div>
-
     {% else %}
-    {{ formset.management_form }}{{ lab_formset.management_form }}
+    {{ formset.management_form }}
     {% endif %}
+
     <h2>Vaccinations</h2>
     <p class="muted small">Optional — vaccines given during this visit.</p>
     <div data-formset="vaccinations">
@@ -213,7 +223,7 @@
     </div>
 </form>
 
-<script src="{% static 'js/visit-offline.js' %}"></script>
+<script src="{% static 'js/visit-offline.js' %}?v=10"></script>
 <script>
 document.querySelectorAll('[data-formset]').forEach(function (block) {
   var prefix = block.dataset.formset;

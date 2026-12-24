@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
 from accounts.models import Staff
-from accounts.policy import credentials_current, CLINICIANS, WORKBENCH_ROLES
+from accounts.policy import credentials_current, CLINICIANS, WORKBENCH_ROLES, role_enabled
 
 
 def test_mode(user):
@@ -18,7 +18,7 @@ def active_staff(user):
         return None
     row = Staff.objects.filter(user=user, approval_pending=False, activation_required=False, suspended_at__isnull=True,
                                facility__is_active=True, facility__approved_at__isnull=False).select_related("facility").first()
-    if row and row.facility.is_test_data == row.is_test_data == test_mode(user) and credentials_current(row):
+    if row and role_enabled(row.role) and row.facility.is_test_data == row.is_test_data == test_mode(user) and credentials_current(row):
         if row.role != "advisor" or (test_mode(user) and row.is_test_data):
             return row
     return None

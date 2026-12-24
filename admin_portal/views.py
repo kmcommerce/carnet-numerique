@@ -11,7 +11,7 @@ from facilities.models import Facility, Region
 from visits.models import Visit
 from patients.models import Patient as PatientModel
 from accounts.models import Staff, OwnerProfile, UserProfile
-from accounts.policy import ADMIN_ASSIGNABLE_ROLES, PROFESSIONAL_ROLES, credentials_current
+from accounts.policy import ADMIN_ASSIGNABLE_ROLES, PROFESSIONAL_ROLES, credentials_current, enabled_roles, role_enabled
 from accounts.reviews import record_review
 from accounts.invitations import send_invitation, ready
 from django.core.validators import validate_email
@@ -508,6 +508,7 @@ def staff_list(request):
         row.professional = bool(profile and profile.role in PROFESSIONAL_ROLES)
         row.credentials_current = bool(profile and credentials_current(profile))
         row.invitation_ready = bool(profile and ready(profile))
+        row.role_enabled = bool(profile and role_enabled(profile.role))
 
     review_filter = request.GET.get("review") == "required"
     if review_filter:
@@ -558,14 +559,14 @@ def staff_create(request):
         facility = FacilityModel.objects.filter(pk=facility_id).first() if facility_id.isdecimal() and len(facility_id) <= 10 else None
         if not facility:
             errors.append("Select a valid facility.")
-        if role not in ADMIN_ASSIGNABLE_ROLES:
+        if role not in enabled_roles(ADMIN_ASSIGNABLE_ROLES):
             errors.append("Select a valid personnel role; owners sign up separately.")
 
         if errors:
             return render(request, "admin_portal/staff_create.html", {
                 "errors": errors,
                 "facilities": FacilityModel.objects.order_by("name"),
-                "roles": [(key, label) for key, label in Staff.Role.choices if key != "owner"],
+                "roles": [(key, label) for key, label in Staff.Role.choices if key in enabled_roles(ADMIN_ASSIGNABLE_ROLES)],
             })
 
 
@@ -597,7 +598,7 @@ def staff_create(request):
 
     return render(request, "admin_portal/staff_create.html", {
         "facilities": FacilityModel.objects.order_by("name"),
-        "roles": [(key, label) for key, label in Staff.Role.choices if key != "owner"],
+        "roles": [(key, label) for key, label in Staff.Role.choices if key in enabled_roles(ADMIN_ASSIGNABLE_ROLES)],
     })
 
 
@@ -631,7 +632,7 @@ def staff_edit(request, user_id):
                 facility = get_object_or_404(FacilityModel, pk=request.POST.get("facility") or staff.facility_id)
                 number = request.POST.get("credential_number", staff.credential_number).strip()
                 authority = request.POST.get("credential_authority", staff.credential_authority).strip()
-                if role not in ADMIN_ASSIGNABLE_ROLES or facility.is_test_data != staff.is_test_data or len(number) > 120 or len(authority) > 200 or staff.role == "owner":
+                if role not in enabled_roles(ADMIN_ASSIGNABLE_ROLES) or facility.is_test_data != staff.is_test_data or len(number) > 120 or len(authority) > 200 or staff.role == "owner":
                     messages.error(request, "Invalid role, facility or credential details.")
                     return redirect("admin_portal:staff_list")
                 changed = (first != user.first_name or last != user.last_name or email != user.email or role != staff.role or facility.pk != staff.facility_id or number != staff.credential_number or authority != staff.credential_authority)
@@ -665,8 +666,9 @@ def staff_edit(request, user_id):
     return render(request, "admin_portal/staff_edit.html", {
         "edit_user": user,
         "staff": getattr(user, "staff_profile", None),
+        "current_role_enabled": role_enabled(user.staff_profile.role),
         "facilities": FacilityModel.objects.order_by("name"),
-        "roles": Staff.Role.choices,
+        "roles": [(key, label) for key, label in Staff.Role.choices if key in enabled_roles(ADMIN_ASSIGNABLE_ROLES)],
     })
 
 
@@ -694,7 +696,7 @@ def staff_activate(request, user_id):
     with transaction.atomic():
         user = get_object_or_404(get_user_model().objects.select_for_update(), id=user_id)
         staff = get_object_or_404(Staff.objects.select_for_update(), user=user)
-        if user.is_superuser or user.is_staff or staff.role not in ADMIN_ASSIGNABLE_ROLES:
+        if user.is_superuser or user.is_staff or staff.role not in enabled_roles(ADMIN_ASSIGNABLE_ROLES):
             raise PermissionDenied
         facility = FacilityModel.objects.select_for_update().get(pk=staff.facility_id)
         if not facility.is_active or not facility.approved_at:

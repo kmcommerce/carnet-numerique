@@ -128,7 +128,7 @@
         }
         if (v.lab_results && v.lab_results.length) {
           var labsList = v.lab_results.map(function (l) {
-            return l.test_name + (l.result_value ? ": " + l.result_value : "");
+            return l.test_name + (l.result_value ? ": " + l.result_value : "") + (l.unit ? " " + l.unit : "") + (l.reported_source ? " — Source: " + l.reported_source : "");
           }).join(", ");
           item.appendChild(node("div", T("offline.reader.labs", { list: labsList }), "small"));
         }

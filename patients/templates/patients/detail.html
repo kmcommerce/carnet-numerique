@@ -110,6 +110,7 @@
                 <p class="muted">{% tr "detail.no_prescriptions" %}</p>
             {% endif %}
         </div>
+        {% include "partials/lab_results.html" %}
         <div class="card">
             <h2>{% tr "detail.vaccinations" %} <span class="muted">({{ vaccinations|length }})</span></h2>
             {% if vaccinations %}

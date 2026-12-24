@@ -23,3 +23,8 @@ See [ROLE_SECURITY.md](ROLE_SECURITY.md) for updated role restrictions, invitati
 - Review **every previously active production clinician and previously approved facility** before rollout. Production policy now blocks unverified clinicians at request time; plan a controlled credential review and deployment, not an unrestricted release. Deactivate unverified accounts using an agreed operational plan. Legacy pending owner facilities must have authorization details entered in the admin facility-edit form.
 - The pilot historically combined nurse/receptionist roles. Receptionist is now a separate least-privilege role; do not approve unlicensed receptionists as nurses. Reclassify existing accounts individually.
 - A revoked account cannot sync online. Existing offline access to previously cached data may last until the local device locks/expires; follow the managed-device revocation procedure and reconcile queues before migrations.
+
+## Pilot scope update
+- Owner and manager can nominate doctors, nurses and receptionists; owners may nominate managers. Pharmacist and laboratory technician are reserved; their workspaces are maintained but unavailable.
+- Doctor/nurse intake asks about available laboratory results immediately after notes. Nursing intake requires the existing result and reported source; nurses cannot diagnose, prescribe or independently validate a laboratory result.
+- Patient and clinical record portals show recorded results and their reported source, alongside prescriptions and visits; do not assume a source is verified evidence.

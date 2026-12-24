@@ -9,7 +9,7 @@ import secrets
 
 from django.contrib.auth import get_user_model
 from accounts.models import Staff, UserProfile
-from accounts.policy import ADMIN_ASSIGNABLE_ROLES, PROFESSIONAL_ROLES
+from accounts.policy import ADMIN_ASSIGNABLE_ROLES, PROFESSIONAL_ROLES, enabled_roles
 from accounts.reviews import record_review
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
@@ -18,7 +18,7 @@ from facilities.models import Facility
 
 
 REQUIRED_COLUMNS = ["username", "first_name", "last_name", "facility_code", "role"]
-VALID_ROLES = set(ADMIN_ASSIGNABLE_ROLES)
+
 
 
 def parse_csv(file):
@@ -75,6 +75,7 @@ def validate_row(row, existing_usernames, facility_map):
         errors.append(f"facility_code '{fac_code}' is not active")
 
     role = row.get("role", "")
+    VALID_ROLES = enabled_roles(ADMIN_ASSIGNABLE_ROLES)
     if not role:
         errors.append("role is required")
     elif role not in VALID_ROLES:

@@ -1,0 +1,12 @@
+{% load i18n_extras %}
+<section class="card">
+  <h2>{% tr "intake.lab_heading" %}</h2>
+  {% for lab in lab_results %}
+  <article class="record-item">
+    <div class="record-row"><strong>{{ lab.test_name }}</strong><span class="result-value">{{ lab.result_value|default:"—" }} {{ lab.unit }}</span></div>
+    <p class="muted small">{% if lab.result_date %}{{ lab.result_date|date:"Y-m-d H:i" }}{% else %}{% tr "intake.recorded_on" %} {{ lab.created_at|date:"Y-m-d" }}{% endif %}</p>
+    {% if lab.reported_source %}<p class="small"><span class="badge status-wait">{% tr "intake.reported" %}</span> {{ lab.reported_source }}</p>{% endif %}
+    {% if lab.notes %}<p class="small">{{ lab.notes }}</p>{% endif %}
+  </article>
+  {% empty %}<p class="muted">{% tr "intake.no_labs" %}</p>{% endfor %}
+</section>

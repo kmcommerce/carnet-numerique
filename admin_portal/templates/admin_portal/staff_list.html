@@ -3,14 +3,14 @@
 {% block title %}Staff — Admin{% endblock %}
 {% block content %}
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-    <h1 style="margin: 0;">👥 Staff</h1>
+<div class="page-head">
+    <div><h1>Staff</h1><p class="muted">{% tr "staff.pilot_roles_help" %}</p></div><div class="page-actions">
     <a href="/admin-portal/staff/import/" class="btn btn-secondary">📥 Import CSV</a>
     <a href="/admin-portal/staff/create/" class="btn btn-primary">+ Create staff</a>
-</div>
+</div></div>
 
 <form method="get" class="card" style="padding: 16px; margin-bottom: 20px;">
-    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end;">
+    <div class="staff-filters">
         <div class="field" style="margin: 0;">
             <label for="region">Region</label>
             <select name="region" id="region" onchange="this.form.submit()">
@@ -43,7 +43,7 @@
     </div>
 </form>
 
-<div class="card" style="padding: 0; overflow: hidden;">
+<div class="card table-scroll staff-roster" style="padding: 0;">
     <table class="data-table" style="margin: 0;">
         <thead>
             <tr>
@@ -84,7 +84,8 @@
                         {% endif %}
                     </td>
                     <td>
-                        {% if u.staff_profile.suspended_at %}<span class="badge badge-declined">Suspended</span>
+                        {% if u.staff_profile and not u.role_enabled %}<span class="badge status-wait">{% tr "staff.pilot_reserved" %}</span>
+                        {% elif u.staff_profile.suspended_at %}<span class="badge badge-declined">Suspended</span>
                         {% elif u.staff_profile.approval_pending %}
                             <span class="badge badge-warning">{% tr "owner.staff_pending" %}</span>
                         {% elif u.staff_profile.activation_required %}<span class="badge badge-warning">Awaiting invitation activation</span>
@@ -102,11 +103,12 @@
                             <span class="muted">Never</span>
                         {% endif %}
                     </td>
-                    <td style="text-align: right; white-space: nowrap;">
+                    <td class="staff-actions">
                         {% if u.staff_profile and not u.is_superuser and not u.is_staff and u.staff_profile.role != "owner" %}
                         <a href="{% url 'admin_portal:staff_edit' u.id %}" class="btn btn-secondary btn-sm">Edit</a>
                         <a href="{% url 'admin_portal:credential_history' u.id %}" class="btn btn-secondary btn-sm">History</a>
-                        {% if u.professional or u.staff_profile.approval_pending or not u.is_active %}
+                        {% if u.role_enabled %}{% if u.professional or u.staff_profile.approval_pending or not u.is_active %}
+                        <details><summary>Approve / revalidate</summary>
                         <form method="post" action="{% url 'admin_portal:staff_activate' u.id %}">{% csrf_token %}
                         <label><input type="checkbox" name="verified" value="yes" required> Identity and {% if u.professional %}credentials{% else %}contact{% endif %} verified</label>
                         <label>Review reference<input name="verification_reference" maxlength="200" required></label>
@@ -115,13 +117,13 @@
                         <label>Next review (default one year)<input type="date" name="review_due"></label>
                         {% endif %}
                         <label>Reason<input name="reason" maxlength="500"></label>
-                        <button type="submit" class="btn btn-primary btn-sm">Approve / revalidate</button></form>
+                        <button type="submit" class="btn btn-primary btn-sm">Approve / revalidate</button></form></details>
                         {% endif %}
-                        {% if u.invitation_ready %}<form method="post" action="{% url 'admin_portal:staff_resend_invitation' u.id %}">{% csrf_token %}<button type="submit">Resend invitation</button></form>{% endif %}
+                        {% endif %}{% if u.invitation_ready %}<form method="post" action="{% url 'admin_portal:staff_resend_invitation' u.id %}">{% csrf_token %}<button type="submit">Resend invitation</button></form>{% endif %}
                         {% if not u.staff_profile.approval_pending %}
-                        <form method="post" action="{% url 'admin_portal:staff_deactivate' u.id %}">{% csrf_token %}
+                        <details><summary>Suspend / reset password</summary><form method="post" action="{% url 'admin_portal:staff_deactivate' u.id %}">{% csrf_token %}
                         <label>Suspension reason<input name="reason" maxlength="500" required></label><button type="submit" class="btn btn-secondary btn-sm">Suspend</button></form>
-                        <form method="post" action="{% url 'admin_portal:staff_reset_password' u.id %}">{% csrf_token %}<button type="submit" class="btn btn-secondary btn-sm">Send password reset invitation</button></form>
+                        <form method="post" action="{% url 'admin_portal:staff_reset_password' u.id %}">{% csrf_token %}<button type="submit" class="btn btn-secondary btn-sm">Send password reset invitation</button></form></details>
                         {% endif %}
                         {% endif %}
                     </td>

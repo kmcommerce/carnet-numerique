@@ -48,7 +48,8 @@
     <li>
       <div><strong>{{ m.full_name }}</strong><div class="muted small">{% tr_choice "staff_role" m.role m.get_role_display %}{% if m.user.email %} · {{ m.user.email }}{% endif %}</div></div>
       <div>
-        {% if m.suspended_at %}<span class="badge badge-declined">{% tr "owner.facility_suspended" %}</span>
+        {% if not m.role_enabled %}<span class="badge status-wait">{% tr "staff.pilot_reserved" %}</span>
+        {% elif m.suspended_at %}<span class="badge badge-declined">{% tr "owner.facility_suspended" %}</span>
         {% elif m.approval_pending %}<span class="badge status-wait">{% tr "owner.staff_pending" %}</span>
         {% elif m.activation_required %}<span class="badge status-wait">{% tr "owner.awaiting_invite" %}</span>
         {% elif not m.credentials_current %}<span class="badge status-wait">{% tr "owner.review_required" %}</span>

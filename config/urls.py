@@ -13,7 +13,7 @@ from accounts.jwt_views import StaffTokenView, StaffRefreshView
 from accounts.invitations import accept
 
 from config.views import (
-    home, patient_card, patient_detail, patient_new,
+    home, patient_card, patient_detail, patient_new, PilotAuthenticationForm,
     patient_record_consent, visit_new,
     logout_view,
     about_view, contact_view,
@@ -60,7 +60,7 @@ urlpatterns = [
     path("staff/personnel/", personnel_views.personnel_login, name="staff_personnel"),
     path("about/", about_view, name="about"),
     path("contact/", contact_view, name="contact"),
-    path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
+    path("login/", auth_views.LoginView.as_view(template_name="login.html", authentication_form=PilotAuthenticationForm), name="login"),
     path("logout/", logout_view, name="logout"),
     path("patients/new/", patient_new, name="patient_new"),
     path("patients/<int:patient_id>/consent/", patient_record_consent, name="patient_record_consent"),

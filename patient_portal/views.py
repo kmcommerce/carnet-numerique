@@ -82,7 +82,19 @@ def dashboard(request):
     patient, resp = _require_patient(request)
     if resp:
         return resp
-    return render(request, "patient_portal/dashboard.html", {"patient": patient})
+    from visits.models import Visit
+    from prescriptions.models import Prescription
+    from labs.models import LabResult
+    from vaccinations.models import Vaccination
+    from config.views import _patient_qr_data_uri
+    visits = Visit.objects.filter(patient=patient, is_test_data=patient.is_test_data)
+    return render(request, "patient_portal/dashboard.html", {
+        "patient": patient, "qr_data_uri": _patient_qr_data_uri(patient),
+        "visits": visits.select_related("facility").order_by("-visit_date")[:30],
+        "prescriptions": Prescription.objects.filter(visit__in=visits, is_test_data=patient.is_test_data).select_related("visit").order_by("-created_at")[:30],
+        "lab_results": LabResult.objects.filter(visit__in=visits, is_test_data=patient.is_test_data).select_related("visit").order_by("-created_at")[:30],
+        "vaccinations": Vaccination.objects.filter(patient=patient, visit__in=visits, is_test_data=patient.is_test_data).order_by("-date_given")[:30],
+    })
 
 
 # ============================================================

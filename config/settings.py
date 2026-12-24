@@ -255,6 +255,7 @@ OFFLINE_MANAGED_DEVICES = os.getenv("OFFLINE_MANAGED_DEVICES", "false").lower() 
 MIDDLEWARE.append("common.vault.OfflineScopeMiddleware")
 
 # Never permit password-only administrator access in production or staging.
+ENABLE_SPECIALIST_WORKSPACES = False  # Reserved for a future reviewed release; never enabled in pilot.
 ADMIN_MFA_REQUIRED = CARNET_ENV in ("production", "staging")
 REQUIRE_VERIFIED_CREDENTIALS = CARNET_ENV == "production"
 PASSWORD_RESET_TIMEOUT = 86400

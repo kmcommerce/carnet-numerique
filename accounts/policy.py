@@ -9,6 +9,13 @@ PERSONNEL_ROLES = PROFESSIONAL_ROLES + ("receptionist",)
 ADMIN_ASSIGNABLE_ROLES = PERSONNEL_ROLES + ("manager", "advisor")
 WORKBENCH_ROLES = ("receptionist",) + SPECIALISTS
 
+def role_enabled(role):
+    """Reserved specialist roles remain unavailable until a future reviewed release."""
+    return role not in SPECIALISTS or getattr(settings, "ENABLE_SPECIALIST_WORKSPACES", False)
+
+def enabled_roles(roles):
+    return tuple(role for role in roles if role_enabled(role))
+
 def credentials_current(staff):
     if staff.role not in PROFESSIONAL_ROLES:
         return True

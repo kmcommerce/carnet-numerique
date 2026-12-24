@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{% tr "patient.base_title" %}{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=10">
     <style>
         body { background: #fefcf8; }
         .patient-header {
@@ -34,7 +34,7 @@
 <a class="portal-back" href="/">{% tr "common.back_home" %}</a>
 
     <header class="patient-header">
-        <a href="/patient/" class="brand">📋 Carnet Numérique</a>
+        <a href="/patient/" class="brand portal-brand"><span class="brand-mark" aria-hidden="true">+</span> Carnet Numérique</a>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             {% if request.session.patient_id %}
             <nav>

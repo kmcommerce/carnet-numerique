@@ -7,14 +7,14 @@
 | Facility owner | Verified personal profile; submit facilities and personnel, including managers; suspend assigned staff. No clinical record access. |
 | Clinic manager | Manage personnel of own approved facility, excluding other managers; no clinical record access. |
 | Doctor | Authorized patient records, diagnosis/visit, prescriptions, laboratory results and vaccinations. Approved managed device offline. |
-| Nurse | Authorized patient records, registration, nursing notes and vaccinations; no formal diagnosis, prescription or laboratory-result creation. Approved managed device offline. |
+| Nurse | Authorized patient records, registration, nursing notes, vaccinations and transcription of existing lab results within intake (result and source required); no formal diagnosis, prescription or independent laboratory-result creation. Approved managed device offline. |
 | Receptionist | Online patient registration and limited facility-scoped identity lookup; no clinical history, snapshots, generic API or offline vault. |
-| Laboratory technician | Online exact patient-code search of authorized encounters at assigned facility, view/write lab results; no full history or prescriptions. |
-| Pharmacist | Online exact patient-code search of existing prescriptions at assigned facility; one completed dispensing record per prescription, no prescription creation/edit. |
+| Laboratory technician (reserved) | Future online exact patient-code search of authorized encounters at assigned facility, view/write lab results; no full history or prescriptions. |
+| Pharmacist (reserved) | Future online exact patient-code search of existing prescriptions at assigned facility; one completed dispensing record per prescription, no prescription creation/edit. |
 | Platform administrator | MFA-protected oversight, facility/owner/personnel verification, credential review history, reports and grant/device governance; no clinical write operations through the application. |
 | Legacy test adviser | Only synthetic test-mode access, not a production clinical role. |
 
-These are conservative MVP permissions, not an assertion of Cameroon professional scope law. Confirm with local clinical/regulatory reviewers. Pharmacy dispensing is not inventory, billing, partial supply or substitution; lab workflow is result entry, not full order/specimen tracking. Reception/lab/pharmacy intentionally online-only. A privileged infrastructure operator remains a trusted party; database administrators must be separately controlled.
+These are conservative MVP permissions, not an assertion of Cameroon professional scope law. Confirm with local clinical/regulatory reviewers. Pharmacy dispensing is not inventory, billing, partial supply or substitution; lab workflow is result entry, not full order/specimen tracking. Reception is online-only; lab and pharmacy workspaces remain in code but are inaccessible during the pilot. A privileged infrastructure operator remains a trusted party; database administrators must be separately controlled.
 
 ## Credential review and invitations
 
@@ -41,9 +41,17 @@ Do not deploy to production until administrators are enrolled, email delivery te
 ## Acceptance
 - Owner and manager submit each relevant role; try forged manager or administrator roles and another facility.
 - Verify receptionist cannot use patient detail/snapshot or offline vault; search and register scoped patients.
-- Doctor can write five record types; nurse can write notes and vaccination but not diagnoses, prescriptions or labs, including nested and direct sync payloads.
-- Lab technician can record and view results only for authorized own-facility visit; pharmacist can see prescriptions and record completed dispensing once, not prescribe or access another facility.
+- Doctor can write five record types; nurse can write notes and vaccinations and transcribe existing lab results only within their own new encounter with a nonblank result and source; reject missing source, diagnoses, prescriptions and standalone lab writes.
+- Pilot: pharmacist and laboratory technician cannot be nominated, approved, invited, log in to personnel workspaces, obtain JWTs or access records, including previously approved accounts. Their retained workspace tests run with an explicit test-only settings override; enabling them is a future reviewed release.
 - Test invalid/expired credentials, review deadline, history, suspension, reapproval and duplicate credential numbers.
 - Test invitation email, single-use, expiry, staff-selected password, account inactive until accepted, reset and resend. Use synthetic stage links only.
 - Verify administrator MFA, wrong/reused OTP, throttling, operator rotation, admin session revocation and JWT denial. Confirm no token or MFA secret appears in logs. Password-only admin login may establish an authentication session but all privileged routes are blocked until MFA.
 - Verify clinic isolation, offline encrypted device enrollment and recovery; repeat in French and on mobile. Do not use real staff or patient credentials on staging.
+
+## Pilot scope and intake
+
+The setting `ENABLE_SPECIALIST_WORKSPACES` defaults to false and is not exposed as an environment toggle. Role definitions, existing lab entry and pharmacy dispensing workspaces, and any existing records remain intact. The pilot blocks role assignment, approval, activation/invitations, clinical access and JWT issuance/refresh/use even if an old account is already active. Admin listings mark reserved roles explicitly. A later reviewed release can enable the retained workspaces; re-review any historical accounts first.
+
+Doctors and nurses are prompted immediately after notes to enter available lab results or leave the section empty. Nurses transcribe an existing result, not validate it as a laboratory professional: the reported value and source/report reference are mandatory for each result; the new visit records the authenticated nurse as its author. The source text is provenance, not verified evidence, and is displayed as a reported result in patient and clinical record views and offline read snapshots. No document uploads or independent lab validation are introduced. Nurse diagnosis and prescribing remain blocked. Existing results retain their original data and blank source rather than assigning invented provenance.
+
+Test the new field in English and French, online and on a managed-device form opened before going offline, then sync using the original account. Never copy patient data into tickets. Verify the patient portal displays the patient's own lab results and prescriptions, not another patient's records. Confirm mobile layouts, contrast and no hidden clinical data in the patient record.

@@ -1,4 +1,4 @@
-const CACHE_NAME = "carnet-shell-v5";
+const CACHE_NAME = "carnet-shell-v6";
 const OFFLINE_URL = "/offline/";
 const PATIENT_SHELL = "/offline/patient/";
 const SHELL_PATHS = [OFFLINE_URL, PATIENT_SHELL];

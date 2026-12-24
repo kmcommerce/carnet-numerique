@@ -71,6 +71,7 @@ class VisitReadSerializer(serializers.ModelSerializer):
                 "unit": l.unit,
                 "result_date": l.result_date.isoformat() if l.result_date else None,
                 "notes": l.notes,
+                "reported_source": l.reported_source,
             }
             for l in obj.lab_results.all()
         ]

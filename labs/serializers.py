@@ -8,7 +8,7 @@ class LabResultSerializer(serializers.ModelSerializer):
         model = LabResult
         fields = (
             "id", "visit_id", "test_name", "result_value", "unit",
-            "result_date", "notes", "is_test_data", "created_at",
+            "result_date", "notes", "reported_source", "is_test_data", "created_at",
         )
         read_only_fields = ("id", "created_at")
 
@@ -19,3 +19,4 @@ class LabResultWriteSerializer(serializers.Serializer):
     unit = serializers.CharField(max_length=40, allow_blank=True, default="")
     result_date = serializers.DateTimeField(required=False, allow_null=True)
     notes = serializers.CharField(allow_blank=True, default="")
+    reported_source = serializers.CharField(max_length=200, allow_blank=True, default="")
