@@ -6,6 +6,7 @@ class Staff(models.Model):
     """Extra profile data on top of Django's built-in User."""
 
     class Role(models.TextChoices):
+        OWNER = "owner", "Facility Owner"
         NURSE = "nurse", "Nurse / Receptionist"
         DOCTOR = "doctor", "Doctor"
         MANAGER = "manager", "Facility Manager"

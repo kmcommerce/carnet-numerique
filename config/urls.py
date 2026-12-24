@@ -19,7 +19,9 @@ from analytics import api_views as analytics_api
 
 
 from .views import offline_patient_page, healthz, service_worker, web_manifest, offline_page, landing_view, language_select, set_language_simple, staff_chooser
+from common.vault import offline_lease
 urlpatterns = [
+    path("api/v1/offline-lease/", offline_lease),
     path("api/v1/sync/", sync_batch, name="api_sync_batch"),
     path("healthz/", healthz, name="healthz"),
     path("sw.js", service_worker, name="service_worker"),

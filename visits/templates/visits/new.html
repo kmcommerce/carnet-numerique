@@ -19,6 +19,7 @@
 
 <form method="post" class="card" id="visit-form" data-patient-id="{{ patient.id }}">
     {% csrf_token %}
+    <input type="hidden" name="client_uuid" value="{{ client_uuid }}">
 
     {% if form.facility.errors %}
         <div class="alert alert-error">

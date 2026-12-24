@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
 from common.i18n import t
+from common.permissions import clinical_required, patient_queryset, visit_queryset, vaccination_queryset, clinical_staff, test_mode
 from django.shortcuts import get_object_or_404, redirect, render
 
 from audit.models import AuditLog
@@ -33,7 +34,7 @@ def _is_in_test_mode(request):
 
 
 
-@login_required
+@clinical_required
 def home(request):
     from accounts.models import Staff
     staff_member = None
@@ -57,13 +58,11 @@ def home(request):
         )
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
-        patients_qs = Patient.objects.filter(query)
-        if facility:
-            patients_qs = patients_qs.filter(visits__facility=facility).distinct()
+        patients_qs = patient_queryset(request.user).filter(query)
         patients = patients_qs.order_by("last_name", "first_name")[:50]
 
         if patients:
-            audit(request, AuditLog.Action.SEARCH, description=f"q={q!r} matched {patients.__len__()}")
+            audit(request, AuditLog.Action.SEARCH, description=f"patient search matched {patients.__len__()}")
 
         return render(request, "home.html", {
             "q": q,
@@ -74,11 +73,10 @@ def home(request):
         })
 
     today = date.today()
-    visits_qs = Visit.objects.filter(visit_date__date=today)
-    patients_base = Patient.objects.all()
+    visits_qs = visit_queryset(request.user).filter(visit_date__date=today)
+    patients_base = patient_queryset(request.user)
     if facility:
         visits_qs = visits_qs.filter(facility=facility)
-        patients_base = patients_base.filter(visits__facility=facility).distinct()
 
     today_visits = (
         visits_qs
@@ -103,20 +101,20 @@ def home(request):
     })
 
 
-@login_required
+@clinical_required
 def patient_detail(request, patient_id):
-    patient = get_object_or_404(Patient, pk=patient_id)
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
 
-    visits = patient.visits.select_related("facility", "staff").prefetch_related(
+    visits = visit_queryset(request.user).filter(patient=patient).select_related("facility", "staff").prefetch_related(
         "prescriptions", "lab_results"
     ).order_by("-visit_date")[:30]
     prescriptions = (
         Prescription.objects
-        .filter(visit__patient=patient)
+        .filter(visit__in=visit_queryset(request.user).filter(patient=patient))
         .select_related("visit")
         .order_by("-visit__visit_date", "-created_at")[:20]
     )
-    vaccinations = patient.vaccinations.order_by("-date_given")[:20]
+    vaccinations = vaccination_queryset(request.user).filter(patient=patient).order_by("-date_given")[:20]
     qr_data_uri = _patient_qr_data_uri(patient)
 
     audit(request, AuditLog.Action.VIEW, patient=patient, description=f"view patient {patient.patient_code}")
@@ -127,85 +125,71 @@ def patient_detail(request, patient_id):
     })
 
 
-@login_required
-def patient_new(request):
+def _form_uuid(request):
+    import uuid
+    from django.core.exceptions import SuspiciousOperation
     if request.method == "POST":
-        form = PatientForm(request.POST, request_user=request.user)
-        if form.is_valid():
-            patient = form.save()
-            if _is_in_test_mode(request):
-                patient.is_test_data = True
-                patient.save(update_fields=["is_test_data"])
-            audit(request, AuditLog.Action.CREATE, patient=patient, description=f"register {patient.patient_code}")
-            messages.success(
-                request,
-                t("msg.patient_registered", last=patient.last_name, first=patient.first_name, code=patient.patient_code),
-            )
+        try:
+            return uuid.UUID(request.POST.get("client_uuid", ""))
+        except ValueError:
+            raise SuspiciousOperation("Missing or invalid submission UUID")
+    return uuid.uuid4()
+
+
+@clinical_required
+def patient_new(request):
+    from patients.services import create_patient_idempotent
+    uid = _form_uuid(request)
+    form = PatientForm(request.POST if request.method == "POST" else None, request_user=request.user)
+    if request.method == "POST":
+        payload = {name: request.POST.get(name, "") for name in form.fields}
+        result = create_patient_idempotent(request.user, payload, uid)
+        if result["status"] != "error":
+            patient = result["patient"]
+            messages.success(request, t("msg.patient_registered", last=patient.last_name, first=patient.first_name, code=patient.patient_code))
             return redirect("patient_detail", patient_id=patient.id)
-    else:
-        form = PatientForm(request_user=request.user)
-    return render(request, "patients/new.html", {"form": form})
+        form.is_valid()
+        for field, errors in result["errors"].items():
+            if field not in form.errors:
+                for error in errors:
+                    form.add_error(field if field in form.fields else None, error)
+    return render(request, "patients/new.html", {"form": form, "client_uuid": uid})
 
 
-@login_required
+@clinical_required
 def visit_new(request):
+    from visits.services import create_visit_idempotent
+    uid = _form_uuid(request)
     patient_id = request.GET.get("patient_id") or request.POST.get("patient_id")
     if not patient_id:
         messages.error(request, t("msg.no_patient_specified"))
         return redirect("home")
-    patient = get_object_or_404(Patient, pk=patient_id)
-
-    if request.method == "POST":
-        form = VisitForm(request.POST, request_user=request.user)
-        formset = PrescriptionFormSet(request.POST)
-        lab_formset = LabResultFormSet(request.POST)
-        vacc_formset = VaccinationFormSet(request.POST)
-
-        if (form.is_valid() and formset.is_valid()
-                and lab_formset.is_valid() and vacc_formset.is_valid()):
-            with transaction.atomic():
-                visit = form.save(commit=False)
-                visit.patient = patient
-                visit.staff = request.user
-                visit.is_test_data = patient.is_test_data or _is_in_test_mode(request)
-                visit.save()
-
-                formset.instance = visit
-                formset.save()
-
-                lab_formset.instance = visit
-                lab_formset.save()
-
-                vacc_formset.instance = visit
-                for vf in vacc_formset.forms:
-                    cleaned = getattr(vf, "cleaned_data", None)
-                    if cleaned and not cleaned.get("DELETE") and not vf.instance.patient_id:
-                        vf.instance.patient = patient
-                vacc_formset.save()
-
-            audit(request, AuditLog.Action.CREATE, patient=patient,
-                  description=f"create visit #{visit.id}")
-            messages.success(
-                request,
-                t("msg.visit_recorded", last=patient.last_name, first=patient.first_name),
-            )
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
+    data = request.POST if request.method == "POST" else None
+    form = VisitForm(data, request_user=request.user)
+    formset = PrescriptionFormSet(data)
+    lab_formset = LabResultFormSet(data)
+    vacc_formset = VaccinationFormSet(data)
+    if request.method == "POST" and all(f.is_valid() for f in (form, formset, lab_formset, vacc_formset)):
+        def rows(fs, first):
+            return [{k: v for k, v in f.cleaned_data.items() if k in f.fields and k not in ("id", "visit", "DELETE", "patient")}
+                    for f in fs.forms if f.cleaned_data.get(first) and not f.cleaned_data.get("DELETE")]
+        payload = {"patient_id": patient.pk, "facility_id": form.cleaned_data["facility"].pk,
+                   "visit_date": form.cleaned_data["visit_date"].isoformat(),
+                   "notes": form.cleaned_data["notes"], "diagnosis": form.cleaned_data["diagnosis"],
+                   "prescriptions": rows(formset, "drug_name"),
+                   "lab_results": rows(lab_formset, "test_name"),
+                   "vaccinations": rows(vacc_formset, "vaccine_name")}
+        result = create_visit_idempotent(request.user, payload, uid)
+        if result["status"] != "error":
+            messages.success(request, t("msg.visit_recorded", last=patient.last_name, first=patient.first_name))
             return redirect("patient_detail", patient_id=patient.id)
-    else:
-        form = VisitForm(request_user=request.user)
-        formset = PrescriptionFormSet()
-        lab_formset = LabResultFormSet()
-        vacc_formset = VaccinationFormSet()
-
-    return render(request, "visits/new.html", {
-        "patient": patient,
-        "form": form,
-        "formset": formset,
-        "lab_formset": lab_formset,
-        "vacc_formset": vacc_formset,
-    })
+        form.add_error(None, "Visit could not be saved; review the submission.")
+    return render(request, "visits/new.html", {"patient": patient, "form": form, "formset": formset,
+                  "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid})
 
 
-@login_required
+@clinical_required
 def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
@@ -217,7 +201,7 @@ def patient_record_consent(request, patient_id):
         messages.error(request, t("msg.consent_via_form"))
         return redirect("patient_detail", patient_id=patient_id)
 
-    patient = get_object_or_404(Patient, pk=patient_id)
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
     if patient.consent_status != Patient.ConsentStatus.GIVEN:
         patient.consent_status = Patient.ConsentStatus.GIVEN
         patient.consent_cannot_reason = ""
@@ -233,9 +217,9 @@ def patient_record_consent(request, patient_id):
     return redirect("patient_detail", patient_id=patient.id)
 
 
-@login_required
+@clinical_required
 def patient_card(request, patient_id):
-    patient = get_object_or_404(Patient, pk=patient_id)
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
     qr_data_uri = _patient_qr_data_uri(patient)
     return render(request, "patients/card.html", {
         "patient": patient,

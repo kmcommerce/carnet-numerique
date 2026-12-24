@@ -52,7 +52,7 @@ try:
         dag_id="carnet_numerique_seed_test_data",
         description="Seed Carnet Numérique with test facilities/patients/visits.",
         default_args=default_args,
-        schedule="@once",  # manual trigger; don't auto-run
+        schedule=None,  # manual trigger; don't auto-run
         start_date=datetime(2025, 1, 1),
         catchup=False,
         tags=["carnet", "seed", "test-data"],

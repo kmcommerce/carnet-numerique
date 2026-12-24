@@ -64,14 +64,14 @@
     }).catch(function () { setChip("warn", ""); });
   }
 
-  function postBatch(items) {
+  function postBatch(items, scope) {
     var body = { items: items.map(function (it) {
       return { type: it.type, client_uuid: it.client_uuid, payload: it.payload };
     })};
     return fetch(SYNC_URL, {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken(), ...(scope ? {"X-Carnet-Scope":scope} : {}) },
       body: JSON.stringify(body)
     });
   }
@@ -84,12 +84,14 @@
       if (!online) return refreshChip();
       return global.CarnetOutbox.listPending().then(function (items) {
         if (!items.length) return;
+        var scope = global.CarnetVault ? global.CarnetVault.current().scope : null;
         var cursor = 0;
         function step() {
           if (cursor >= items.length) return Promise.resolve();
           var chunk = items.slice(cursor, cursor + BATCH_SIZE);
           cursor += BATCH_SIZE;
-          return postBatch(chunk).then(function (res) {
+          if (scope && global.CarnetVault.current().scope !== scope) throw new Error("Account changed");
+          return postBatch(chunk, scope).then(function (res) {
             if (res.status === 401 || res.status === 403) {
               authBlocked = true;
               setChip("warn", "Sign in to sync " + items.length + " queued");
@@ -111,11 +113,11 @@
               return results.reduce(function (p, r) {
                 return p.then(function () {
                   if (r.status === "created" || r.status === "replayed") {
-                    return global.CarnetOutbox.remove(r.client_uuid);
+                    return global.CarnetOutbox.remove(r.client_uuid, scope);
                   }
                   return global.CarnetOutbox.update(r.client_uuid, {
                     status: "error", last_error: r.errors || { _: "unknown" }
-                  });
+                  }, scope);
                 });
               }, Promise.resolve());
             });

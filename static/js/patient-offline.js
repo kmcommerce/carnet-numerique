@@ -36,7 +36,7 @@
       : Promise.resolve(false);
     onlinePromise.then(function (online) {
       if (online) { HTMLFormElement.prototype.submit.call(form); return; }
-      return CarnetOutbox.enqueue("patient", payload).then(function () {
+      return CarnetOutbox.enqueue("patient", payload, form.elements.client_uuid.value).then(function () {
         if (window.CarnetSync) { CarnetSync.refreshChip(); CarnetSync.drain(); }
         window.location = "/home/?queued=1";
       });

@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Staff
 from facilities.models import Facility
-from patients.models import Patient
+from patients.models import Patient, PatientAccess
 from visits.models import Visit
 
 
@@ -23,6 +23,7 @@ class SyncBatchTests(APITestCase):
             first_name="Sync", last_name="Patient", phone="699000111",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
 
     def _item(self, client_uuid, notes="offline visit", facility_id=None):
         return {
@@ -50,8 +51,9 @@ class SyncBatchTests(APITestCase):
     def test_replay_returns_existing(self):
         self.client.force_authenticate(self.user)
         uid = "22222222-2222-2222-2222-222222222222"
-        r1 = self.client.post("/api/v1/sync/", {"items": [self._item(uid)]}, format="json")
-        r2 = self.client.post("/api/v1/sync/", {"items": [self._item(uid)]}, format="json")
+        item = self._item(uid)
+        r1 = self.client.post("/api/v1/sync/", {"items": [item]}, format="json")
+        r2 = self.client.post("/api/v1/sync/", {"items": [item]}, format="json")
         self.assertEqual(r1.data["results"][0]["status"], "created")
         self.assertEqual(r2.data["results"][0]["status"], "replayed")
         self.assertEqual(r1.data["results"][0]["id"], r2.data["results"][0]["id"])
@@ -116,6 +118,7 @@ class HeaderIdempotencyTests(APITestCase):
             first_name="HDR", last_name="Patient", phone="699000333",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
 
     def test_visit_endpoint_header_idempotency(self):
         self.client.force_authenticate(self.user)
@@ -150,6 +153,7 @@ class StaffOfflineAssetsTests(APITestCase):
             first_name="AS", last_name="Patient", phone="699000444",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
 
     def test_home_has_offline_assets(self):
         self.client.cookies["django_language"] = "en"
@@ -216,8 +220,9 @@ class PatientSyncTests(APITestCase):
     def test_patient_replay(self):
         self.client.force_authenticate(self.user)
         uid = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
-        r1 = self.client.post("/api/v1/sync/", {"items": [self._item(uid)]}, format="json")
-        r2 = self.client.post("/api/v1/sync/", {"items": [self._item(uid)]}, format="json")
+        item = self._item(uid)
+        r1 = self.client.post("/api/v1/sync/", {"items": [item]}, format="json")
+        r2 = self.client.post("/api/v1/sync/", {"items": [item]}, format="json")
         self.assertEqual(r1.data["results"][0]["status"], "created")
         self.assertEqual(r2.data["results"][0]["status"], "replayed")
         self.assertEqual(r1.data["results"][0]["id"], r2.data["results"][0]["id"])
@@ -265,6 +270,7 @@ class VisitNestedSyncTests(APITestCase):
             first_name="VNS", last_name="Patient", phone="699001111",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
 
     def test_nested_labs_and_vaccinations_created(self):
         from labs.models import LabResult

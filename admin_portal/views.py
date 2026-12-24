@@ -16,40 +16,17 @@ from django.db.models import Count
 
 
 def _require_admin(request):
-    """
-    Return redirect if not authorized, else None.
-
-    Access requires:
-    - Superuser, OR
-    - is_staff=True AND staff_profile.role in ("manager", "advisor")
-    """
     if not request.user.is_authenticated:
         return redirect("admin_portal:login")
-
-    if request.user.is_superuser:
-        return None
-
-    if not request.user.is_staff:
-        messages.error(request, "You don't have admin access.")
-        return redirect("/")
-
-    # Check manager role
-    try:
-        staff_profile = request.user.staff_profile
-        if staff_profile.role not in ("manager", "advisor"):
-            messages.error(request, "Admin portal access requires Manager or Advisor role.")
-            return redirect("/")
-    except Exception:
-        # No staff profile — check if superuser (already checked) or deny
-        messages.error(request, "Admin portal access requires Manager or Advisor role.")
-        return redirect("/")
-
+    if not request.user.is_active or not request.user.is_superuser:
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
     return None
 
 
 @require_http_methods(["GET", "POST"])
 def login_view(request):
-    if request.user.is_authenticated and request.user.is_staff:
+    if request.user.is_authenticated and request.user.is_superuser:
         return redirect("admin_portal:dashboard")
 
     error = None
@@ -57,10 +34,10 @@ def login_view(request):
         username = request.POST.get("username", "")
         password = request.POST.get("password", "")
         user = authenticate(request, username=username, password=password)
-        if user and user.is_staff:
+        if user and user.is_superuser:
             auth_login(request, user)
             return redirect("admin_portal:dashboard")
-        elif user and not user.is_staff:
+        elif user and not user.is_superuser:
             error = "Your account does not have admin access."
         else:
             error = "Invalid username or password."

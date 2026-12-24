@@ -208,3 +208,31 @@ if _csrf_origins:
 
 # WhiteNoise — serves static files in production
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
+# Production must be explicitly configured; only development/test may use local defaults.
+from django.core.exceptions import ImproperlyConfigured
+CARNET_ENV = os.getenv("CARNET_ENV", "development" if DEBUG else "production")
+if CARNET_ENV not in ("development", "test", "production"):
+    raise ImproperlyConfigured("Invalid CARNET_ENV")
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = True
+if CARNET_ENV == "production":
+    if DEBUG or len(SECRET_KEY) < 50 or SECRET_KEY.startswith(("REPLACE", "insecure", "replace")):
+        raise ImproperlyConfigured("Production requires DEBUG=False and a strong unique secret")
+    if not DATABASES["default"]["PASSWORD"] or DATABASES["default"]["PASSWORD"].lower().startswith("replace"):
+        raise ImproperlyConfigured("Production database password required")
+    if not SECURE_SSL_REDIRECT or not SESSION_COOKIE_SECURE or not CSRF_COOKIE_SECURE:
+        raise ImproperlyConfigured("Production requires HTTPS and secure cookies")
+    if (os.getenv("SMS_ENABLED", "").lower() not in ("true", "1", "yes")
+            or os.getenv("SMS_PROVIDER", "twilio") != "twilio"
+            or not all(os.getenv(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_PHONE"))):
+        raise ImproperlyConfigured("Production requires a configured SMS provider")
+    if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not EMAIL_HOST:
+        raise ImproperlyConfigured("Production requires SMTP configuration")
+
+OFFLINE_MANAGED_DEVICES = os.getenv("OFFLINE_MANAGED_DEVICES", "false").lower() in ("1", "true", "yes")
+MIDDLEWARE.append("common.vault.OfflineScopeMiddleware")

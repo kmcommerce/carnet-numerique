@@ -110,7 +110,7 @@
       : Promise.resolve(false);
     onlinePromise.then(function (online) {
       if (online) { HTMLFormElement.prototype.submit.call(form); return; }
-      return CarnetOutbox.enqueue("visit", payload).then(function () {
+      return CarnetOutbox.enqueue("visit", payload, form.elements.client_uuid.value).then(function () {
         if (window.CarnetSync) { CarnetSync.refreshChip(); CarnetSync.drain(); }
         window.location = "/patients/" + patientId + "/?queued=1";
       });

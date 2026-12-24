@@ -39,6 +39,11 @@ RESULT_SERIALIZERS = {
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, ClinicalStaffPermission])
 def sync_batch(request):
+    from common.vault import vault_scope
+    from django.utils.crypto import constant_time_compare
+    scope = request.headers.get("X-Carnet-Scope")
+    if scope and not constant_time_compare(scope, vault_scope(request.user) or ""):
+        return Response({"detail": "Offline account changed."}, status=403)
     data = request.data or {}
     items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
@@ -89,9 +94,6 @@ def _process_item(request, item):
 
     serializer_cls, key = RESULT_SERIALIZERS[item_type]
     obj = result[key]
-    if result["status"] == "created":
-        patient = obj if key == "patient" else obj.patient if key in ("visit", "vaccination") else obj.visit.patient
-        audit(request, AuditLog.Action.CREATE, patient=patient, description=f"sync {key} #{obj.pk}")
     return {
         "client_uuid": str(client_uuid),
         "type": item_type,

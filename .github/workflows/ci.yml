@@ -24,6 +24,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      CARNET_ENV: test
       DJANGO_SECRET_KEY: ci-secret-key-not-for-production
       DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
@@ -50,4 +51,4 @@ jobs:
         with:
           node-version: "22"
       - name: Offline sync JavaScript tests
-        run: node --test tests/offline-sync.test.js
+        run: node --test tests/*.test.js

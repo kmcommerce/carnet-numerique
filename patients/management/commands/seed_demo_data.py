@@ -17,6 +17,7 @@ Usage:
 """
 from datetime import datetime, timedelta
 
+from common.seed_guard import require_isolated_database
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -161,44 +162,39 @@ class Command(BaseCommand):
     help = "Seed demo data for pilot testing (facilities, patients, staff, visits, vaccinations)."
 
     def add_arguments(self, parser):
+        parser.add_argument("--confirm", action="store_true")
         parser.add_argument("--clean", action="store_true",
                             help="Delete all demo data instead of seeding.")
 
     def handle(self, *args, **options):
+        require_isolated_database()
         if options["clean"]:
+            if not options["confirm"]:
+                self.stdout.write("Dry run: no records removed. Re-run with --confirm.")
+                return
             self._clean()
         else:
             self._seed()
+        from patients.models import PatientAccess
+        for patient_id, facility_id in Visit.objects.filter(is_test_data=True).values_list("patient_id", "facility_id").distinct():
+            PatientAccess.objects.get_or_create(patient_id=patient_id, facility_id=facility_id)
 
     def _clean(self):
-        self.stdout.write("Cleaning demo data...")
-        User = get_user_model()
-
-        with transaction.atomic():
-            demo_usernames = [s["username"] for s in STAFF]
-            n_staff = User.objects.filter(username__in=demo_usernames).delete()[0]
-
-            demo_phones = [p["phone"] for p in PATIENTS]
-            demo_patients = Patient.objects.filter(phone__in=demo_phones)
-
-            Visit.objects.filter(patient__in=demo_patients).delete()
-            Vaccination.objects.filter(patient__in=demo_patients).delete()
-            n_patients = demo_patients.delete()[0]
-
-            demo_facility_codes = [f["code"] for f in FACILITIES]
-            n_facilities = Facility.objects.filter(code__in=demo_facility_codes).delete()[0]
-
-        self.stdout.write(self.style.SUCCESS(
-            f"Deleted: {n_facilities} facilities, {n_patients} patients, {n_staff} staff accounts"
-        ))
+        from django.core.management import call_command
+        call_command("cleanup_test_data", confirm=True)
 
     def _seed(self):
         self.stdout.write("Seeding demo data...")
         User = get_user_model()
         created = {"facilities": 0, "patients": 0, "staff": 0, "visits": 0, "prescriptions": 0, "vaccinations": 0}
 
-        DEMO_PASSWORD = "DemoPass123"
 
+        from accounts.models import UserProfile
+        from django.core.management.base import CommandError
+        for spec in STAFF:
+            existing = User.objects.filter(username=spec["username"]).first()
+            if existing and not Staff.objects.filter(user=existing, is_test_data=True).exists():
+                raise CommandError("Existing non-demo account conflicts with seed identity.")
         with transaction.atomic():
             facilities_by_code = {}
             for f in FACILITIES:
@@ -261,10 +257,11 @@ class Command(BaseCommand):
                     },
                 )
                 if was_created:
-                    user.set_password(DEMO_PASSWORD)
+                    user.set_unusable_password()
                     user.save()
 
                 facility = facilities_by_code[s["facility_code"]]
+                UserProfile.objects.update_or_create(user=user, defaults={"test_mode": True})
                 Staff.objects.get_or_create(
                     user=user,
                     defaults={
@@ -328,4 +325,4 @@ class Command(BaseCommand):
         self.stdout.write("")
         self.stdout.write(self.style.SUCCESS("Demo credentials:"))
         self.stdout.write(f"  Staff usernames: {', '.join(s['username'] for s in STAFF)}")
-        self.stdout.write(f"  Staff password: {DEMO_PASSWORD}")
+        self.stdout.write("  Staff accounts require individually assigned passwords.")

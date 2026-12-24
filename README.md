@@ -74,3 +74,7 @@ GitHub: https://github.com/kmcommerce/carnet-numerique
 ## Review and staging readiness
 
 See [REVIEW_AND_STAGING.md](REVIEW_AND_STAGING.md) for the technical review, remaining release gates, offline validation, backup recovery and clinic instructions.
+
+## Critical security changes
+
+See [CRITICAL_HARDENING.md](CRITICAL_HARDENING.md) for new clinic access rules, patient verification migration, production configuration, isolated seed safeguards and staged offline device acceptance.

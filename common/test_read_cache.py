@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Staff
 from facilities.models import Facility
-from patients.models import Patient
+from patients.models import Patient, PatientAccess
 from prescriptions.models import Prescription
 from vaccinations.models import Vaccination
 from visits.models import Visit
@@ -25,13 +25,14 @@ class PatientSnapshotTests(APITestCase):
             first_name="Snap", last_name="Patient", phone="699000555",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
         self.visit = Visit.objects.create(
             patient=self.patient, facility=self.facility, staff=self.user,
             visit_date=timezone.now(), notes="snap notes", diagnosis="Malaria",
         )
         Prescription.objects.create(visit=self.visit, drug_name="Paracetamol",
                                     dosage="500mg", duration_days=3)
-        Vaccination.objects.create(patient=self.patient, vaccine_name="BCG",
+        Vaccination.objects.create(patient=self.patient, visit=self.visit, vaccine_name="BCG",
                                    date_given=timezone.now().date(), dose_number=1)
 
     def test_snapshot_requires_auth(self):
@@ -62,7 +63,7 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/sw.js")
         body = r.content.decode()
         self.assertIn("/offline/patient/", body)
-        self.assertIn("carnet-shell-v3", body)
+        self.assertIn("carnet-shell-v4", body)
 
     def test_pages_include_capture_hooks_and_cache_script(self):
         user = get_user_model().objects.create_user(username="cap-user", password="x")
@@ -76,6 +77,7 @@ class OfflineReadShellTests(TestCase):
             first_name="Cap", last_name="Patient", phone="699000666",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=patient, facility=facility)
         self.client.cookies["django_language"] = "en"
         self.client.force_login(user)
 

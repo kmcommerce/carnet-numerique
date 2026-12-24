@@ -30,7 +30,7 @@ def _issue_jwt(patient):
     """
     from django.core.signing import TimestampSigner
     signer = TimestampSigner()
-    token = signer.sign(f"patient:{patient.id}")
+    token = signer.sign(f"patient:{patient.id}:{patient.portal_auth_version}")
     return {
         "token": token,
         "patient_code": patient.patient_code,
@@ -52,13 +52,14 @@ def _patient_from_token(token):
         return None
 
     try:
-        patient_id = int(value.split(":", 1)[1])
+        _, raw_id, raw_version = value.split(":")
+        patient_id, version = int(raw_id), int(raw_version)
     except (IndexError, ValueError):
         return None
 
     try:
-        return Patient.objects.get(id=patient_id)
-    except Patient.DoesNotExist:
+        return Patient.objects.get(id=patient_id, portal_verified_at__isnull=False, portal_auth_version=version)
+    except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         return None
 
 
@@ -79,15 +80,19 @@ def signup(request):
     patient = data["patient"]
 
     # Set hashed password
-    patient.set_portal_password(data["password"])
+
 
     # Generate OTP and send via SMS
-    otp = patient.generate_otp()
+    otp = patient.generate_otp("signup", data["password"])
+    if not otp:
+        return Response({"detail": "Wait before requesting another code."}, status=429)
     message = f"Carnet Numerique: your verification code is {otp}. Valid 10 minutes."
     sms_sent = send_sms(patient.phone, message)
+    if not sms_sent:
+        return Response({"detail": "Verification delivery unavailable. Retry later."}, status=503)
 
     return Response({
-        "message": "Account created. Enter the verification code sent to your phone.",
+        "message": "Enter the verification code sent to your phone to activate your account.",
         "sms_sent": sms_sent,
         "phone_masked": f"{patient.phone[:2]}****{patient.phone[-2:]}",
     }, status=status.HTTP_201_CREATED)
@@ -102,9 +107,6 @@ def verify_otp(request):
     patient = serializer.validated_data["patient"]
 
     # Clear OTP after successful verification
-    patient.portal_otp_hash = ""
-    patient.portal_otp_expires_at = None
-    patient.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
 
     token_data = _issue_jwt(patient)
     return Response({
@@ -147,10 +149,12 @@ def request_password_reset(request):
 
     try:
         patient = Patient.objects.get(phone=phone)
-        otp = patient.generate_otp()
+        otp = patient.generate_otp("reset")
+        if not otp:
+            return Response({"message": "If registered, a reset code will be sent."})
         message = f"Carnet Numerique: your password reset code is {otp}. Valid 10 minutes."
         send_sms(patient.phone, message)
-    except Patient.DoesNotExist:
+    except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         # Don't leak whether the phone exists
         pass
 
@@ -168,10 +172,6 @@ def confirm_password_reset(request):
     data = serializer.validated_data
     patient = data["patient"]
 
-    patient.set_portal_password(data["new_password"])
-    patient.portal_otp_hash = ""
-    patient.portal_otp_expires_at = None
-    patient.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
 
     return Response({
         "message": "Password reset successful. You can now log in.",

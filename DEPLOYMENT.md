@@ -252,3 +252,7 @@ configuration; use a production WSGI configuration and isolated PostgreSQL
 environment for staging. Do not use real patient records in test fixtures or
 restore drills. The repository backup script's actual defaults and safer
 isolated restore guidance are listed in that review document.
+
+## Critical hardening migration gate
+
+Before deploying this branch, follow [CRITICAL_HARDENING.md](CRITICAL_HARDENING.md). It covers required new environment variables, patient portal re-verification, clinic authorization migration, legacy offline queue reconciliation, controlled device policy, and acceptance tests. Never enable offline storage on unmanaged shared devices.

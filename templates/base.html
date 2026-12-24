@@ -61,6 +61,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 {% if user.is_authenticated %}
+<script src="{% static 'js/vault.js' %}"></script>
 <script src="{% static 'js/outbox.js' %}"></script>
 <script src="{% static 'js/offline-sync.js' %}"></script>
 <script src="{% static 'js/read-cache.js' %}"></script>
@@ -69,23 +70,8 @@ if ("serviceWorker" in navigator) {
   var f = document.getElementById("logout-form");
   if (!f) return;
   f.addEventListener("submit", function (ev) {
-    var hasOutbox = window.CarnetOutbox && CarnetOutbox.isAvailable && CarnetOutbox.isAvailable();
-    var hasCache = window.CarnetCache && CarnetCache.isAvailable && CarnetCache.isAvailable();
-    if (!hasOutbox && !hasCache) return;
-    ev.preventDefault();
-    var chain = Promise.resolve();
-    if (hasOutbox) {
-      chain = chain.then(function () { return CarnetOutbox.countByStatus(); }).then(function (counts) {
-        var unsynced = counts.pending + counts.error;
-        if (unsynced > 0) {
-          if (!window.confirm("You have " + unsynced + " unsynced or failed item(s). Logging out will discard them. Continue?")) return Promise.reject("cancel");
-        }
-        return CarnetOutbox.clear();
-      });
-    }
-    if (hasCache) chain = chain.then(function () { return CarnetCache.clear(); });
-    chain.then(function () { HTMLFormElement.prototype.submit.call(f); })
-         .catch(function (e) { if (e !== "cancel") window.alert("Could not clear local records. Please retry or contact your administrator before signing out."); });
+    if (window.CarnetVault) CarnetVault.lock();
+    // Encrypted pending entries remain available to this same staff account upon reauthentication.
   });
 })();
 </script>

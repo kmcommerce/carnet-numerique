@@ -1,7 +1,8 @@
+from common.idempotency import receipt
 from django.db import IntegrityError, transaction
 
 from accounts.models import Staff
-from common.permissions import can_access_visit, can_use_clinical_api
+from common.permissions import can_access_visit, can_use_clinical_api, patient_queryset, test_mode
 from facilities.models import Facility
 from patients.models import Patient
 from labs.models import LabResult
@@ -12,6 +13,7 @@ from .models import Visit
 from .serializers import VisitWriteSerializer
 
 
+@receipt("visit", Visit)
 def create_visit_idempotent(user, payload, client_uuid=None):
     if not can_use_clinical_api(user):
         return {"status": "error", "visit": None, "errors": {"_": ["Active clinical staff required."]}, "http_status": 403}
@@ -36,7 +38,7 @@ def create_visit_idempotent(user, payload, client_uuid=None):
     data = write.validated_data
 
     try:
-        patient = Patient.objects.get(pk=data["patient_id"])
+        patient = patient_queryset(user).get(pk=data["patient_id"])
     except Patient.DoesNotExist:
         return {"status": "error", "visit": None, "errors": {"patient_id": ["Patient not found."]}}
 
@@ -45,7 +47,7 @@ def create_visit_idempotent(user, payload, client_uuid=None):
     except Facility.DoesNotExist:
         return {"status": "error", "visit": None, "errors": {"facility_id": ["Facility not found."]}}
 
-    if not facility.is_active:
+    if not facility.is_active or not facility.approved_at or facility.is_test_data != test_mode(user):
         return {"status": "error", "visit": None,
                 "errors": {"facility_id": ["This facility is not yet approved for visit recording."]},
                 "http_status": 403}

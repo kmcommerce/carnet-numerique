@@ -2,6 +2,7 @@ import re
 from common.i18n import t
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import render, redirect
 from django.utils import timezone
 from facilities.models import Facility
@@ -120,10 +121,10 @@ ROLE_KEYS = {k for k, _ in ROLE_CHOICES}
 
 
 def _get_owner(request):
-    if not request.user.is_authenticated:
+    if not request.user.is_authenticated or not request.user.is_active:
         return None
     return (
-        Staff.objects.filter(user=request.user, role="owner")
+        Staff.objects.filter(user=request.user, role__in=["owner", "manager"], facility__is_active=True, facility__approved_at__isnull=False)
         .select_related("facility")
         .first()
     )
@@ -166,7 +167,7 @@ def owner_personnel_new(request):
             errors.append(t("err.email_required"))
         elif not EMAIL_RE.match(email):
             errors.append(t("err.email_invalid"))
-        if role not in ROLE_KEYS:
+        if role not in ("nurse", "doctor"):
             errors.append(t("err.role_invalid"))
         if len(password) < 8:
             errors.append(t("err.pw_short"))
@@ -214,7 +215,7 @@ def _owner_target(request, staff_id):
     if not owner:
         return None, None
     target = (
-        Staff.objects.filter(pk=staff_id, facility=owner.facility)
+        Staff.objects.filter(pk=staff_id, facility=owner.facility, role__in=["nurse","doctor"], user__is_superuser=False, user__is_staff=False)
         .select_related("user", "facility")
         .first()
     )
@@ -239,9 +240,8 @@ def owner_personnel_delete(request, staff_id):
         return redirect("owner_dashboard")
     if request.method == "POST" and target.role != "owner":
         user = target.user
-        target.delete()
-        if not Staff.objects.filter(user=user).exists():
-            user.delete()
+        user.is_active = False
+        user.save(update_fields=["is_active"])
     return redirect("owner_dashboard")
 
 
@@ -266,7 +266,7 @@ def owner_personnel_edit(request, staff_id):
             errors.append(t("err.email_required"))
         elif not EMAIL_RE.match(email):
             errors.append(t("err.email_invalid"))
-        if not is_owner_row and role not in ROLE_KEYS:
+        if not is_owner_row and role not in ("nurse", "doctor"):
             errors.append(t("err.role_invalid"))
         if password and len(password) < 8:
             errors.append(t("err.pw_short"))

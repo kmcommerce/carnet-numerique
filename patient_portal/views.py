@@ -14,8 +14,8 @@ def _current_patient(request):
     if not patient_id:
         return None
     try:
-        return Patient.objects.get(id=patient_id)
-    except Patient.DoesNotExist:
+        return Patient.objects.get(id=patient_id, portal_verified_at__isnull=False, portal_auth_version=request.session.get("patient_auth_version"))
+    except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         request.session.flush()
         return None
 
@@ -51,17 +51,19 @@ def login_view(request):
         else:
             try:
                 patient = Patient.objects.get(phone=digits)
-            except Patient.DoesNotExist:
+            except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
                 patient = None
                 error = t("err.login_invalid")
 
             if patient:
-                if not patient.portal_password_hash:
+                if not patient.portal_verified_at or not patient.portal_password_hash:
                     error = t("err.login_not_registered")
                 elif not patient.check_portal_password(password):
                     error = t("err.login_invalid")
                 else:
+                    request.session.cycle_key()
                     request.session["patient_id"] = patient.id
+                    request.session["patient_auth_version"] = patient.portal_auth_version
                     return redirect("patient_portal:dashboard")
 
     return render(request, "patient_portal/login.html", {
@@ -121,23 +123,25 @@ def signup_view(request):
         else:
             try:
                 patient = Patient.objects.get(patient_code=patient_code)
-            except Patient.DoesNotExist:
+            except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
                 patient = None
                 error = t("err.signup_no_patient")
 
             if patient:
                 if patient.phone != digits:
                     error = t("err.signup_phone_mismatch")
-                elif patient.portal_password_hash:
+                elif patient.portal_verified_at:
                     error = t("err.signup_already")
                 else:
                     # Set password and generate OTP
-                    patient.set_portal_password(password)
-                    otp = patient.generate_otp()
+                    otp = patient.generate_otp("signup", password)
+                    if not otp:
+                        return render(request, "patient_portal/signup.html", {"error": "Wait before requesting another code."})
 
                     from common.sms import send_sms
                     message = t("sms_otp_signup", code=otp)
-                    send_sms(patient.phone, message)
+                    if not send_sms(patient.phone, message):
+                        return render(request, "patient_portal/signup.html", {"error": "Verification delivery unavailable."})
 
                     # Store patient_id in session for the OTP verify step
                     request.session["signup_patient_id"] = patient.id
@@ -159,7 +163,7 @@ def verify_otp_view(request):
 
     try:
         patient = Patient.objects.get(id=patient_id)
-    except Patient.DoesNotExist:
+    except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         request.session.pop("signup_patient_id", None)
         return redirect("patient_portal:signup")
 
@@ -174,11 +178,10 @@ def verify_otp_view(request):
             error = t("err.otp_invalid_resend")
         else:
             # Success: clear OTP, mark session as logged in, remove signup flag
-            patient.portal_otp_hash = ""
-            patient.portal_otp_expires_at = None
-            patient.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
 
+            request.session.cycle_key()
             request.session["patient_id"] = patient.id
+            request.session["patient_auth_version"] = patient.portal_auth_version
             request.session.pop("signup_patient_id", None)
             return redirect("patient_portal:dashboard")
 
@@ -197,10 +200,12 @@ def resend_otp_view(request):
 
     try:
         patient = Patient.objects.get(id=patient_id)
-    except Patient.DoesNotExist:
+    except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         return redirect("patient_portal:signup")
 
     otp = patient.generate_otp()
+    if not otp:
+        return redirect("patient_portal:verify_otp")
     from common.sms import send_sms
     message = t("sms_otp_resend", code=otp)
     send_sms(patient.phone, message)
@@ -258,15 +263,16 @@ def forgot_password_view(request):
         else:
             try:
                 patient = Patient.objects.get(phone=digits)
-            except Patient.DoesNotExist:
+            except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
                 patient = None
 
             if patient:
                 # Generate OTP and send via SMS
-                otp = patient.generate_otp()
+                otp = patient.generate_otp("reset")
                 from common.sms import send_sms
                 message = t("sms_otp_reset", code=otp)
-                send_sms(patient.phone, message)
+                if otp:
+                    send_sms(patient.phone, message)
 
                 # Store in session for confirm step
                 request.session["reset_patient_id"] = patient.id
@@ -291,7 +297,7 @@ def reset_password_view(request):
 
     try:
         patient = Patient.objects.get(id=patient_id)
-    except Patient.DoesNotExist:
+    except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
         request.session.pop("reset_patient_id", None)
         return redirect("patient_portal:forgot_password")
 
@@ -308,17 +314,15 @@ def reset_password_view(request):
             error = t("err.pw_mismatch")
         elif len(password) < 8:
             error = t("err.pw_short")
-        elif not patient.verify_otp(otp):
+        elif not patient.verify_otp(otp, "reset", password):
             error = t("err.otp_invalid")
         else:
             # Success: update password, clear OTP, set session
-            patient.set_portal_password(password)
-            patient.portal_otp_hash = ""
-            patient.portal_otp_expires_at = None
-            patient.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
 
             request.session.pop("reset_patient_id", None)
+            request.session.cycle_key()
             request.session["patient_id"] = patient.id
+            request.session["patient_auth_version"] = patient.portal_auth_version
 
             from django.contrib import messages
             messages.success(request, t("msg.reset_success"))

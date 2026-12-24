@@ -87,7 +87,7 @@ def personnel_login(request):
                         errors.append("This account is not registered at the selected facility.")
                     else:
                         auth_login(request, auth_user)
-                        return redirect("owner_dashboard") if staff.role == "owner" else redirect("home")
+                        return redirect("owner_dashboard") if staff.role in ("owner", "manager") else redirect("home")
 
         return render(
             request,

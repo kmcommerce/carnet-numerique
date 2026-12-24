@@ -31,7 +31,7 @@ class PatientSerializer(serializers.ModelSerializer):
             "is_test_data", "created_at", "updated_at",
         )
         read_only_fields = (
-            "id", "patient_code", "qr_token", "created_at", "updated_at",
+            "id", "patient_code", "qr_token", "created_at", "updated_at", "is_test_data",
         )
 
     def get_full_name(self, obj):

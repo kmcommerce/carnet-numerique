@@ -18,6 +18,7 @@ Usage:
 import random
 from datetime import timedelta
 
+from common.seed_guard import require_isolated_database
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -130,10 +131,12 @@ class Command(BaseCommand):
     help = "Seed test data or clean it up with --clean."
 
     def add_arguments(self, parser):
+        parser.add_argument("--confirm", action="store_true")
         parser.add_argument("--clean", action="store_true",
                             help="Delete ALL test data instead of seeding.")
 
     def handle(self, *args, **options):
+        require_isolated_database()
         import os
         if os.getenv("SEED_MODE", "").lower() not in ("1", "true", "yes"):
             raise CommandError(
@@ -141,39 +144,19 @@ class Command(BaseCommand):
                 "This guard prevents accidental seeding of production data."
             )
         if options["clean"]:
+            if not options["confirm"]:
+                self.stdout.write("Dry run: no records removed. Re-run with --confirm.")
+                return
             self._clean()
         else:
             self._seed()
+        from patients.models import PatientAccess
+        for patient_id, facility_id in Visit.objects.filter(is_test_data=True).values_list("patient_id", "facility_id").distinct():
+            PatientAccess.objects.get_or_create(patient_id=patient_id, facility_id=facility_id)
 
     def _clean(self):
-        self.stdout.write("Cleaning test data…")
-        with transaction.atomic():
-            # Delete in dependency order to avoid PROTECT errors.
-            # 1. All prescriptions on test visits
-            test_visit_ids = list(Visit.objects.filter(is_test_data=True).values_list("id", flat=True))
-            n_prescriptions = Prescription.objects.filter(visit_id__in=test_visit_ids).delete()[0]
-
-            # 2. All visits on test facilities (regardless of visit's is_test_data flag)
-            test_facility_ids = list(Facility.objects.filter(is_test_data=True).values_list("id", flat=True))
-            visits_on_test_facilities = Visit.objects.filter(facility_id__in=test_facility_ids)
-            n_visits_facility = visits_on_test_facilities.count()
-            # delete their prescriptions too
-            Prescription.objects.filter(visit__in=visits_on_test_facilities).delete()
-            n_visits_facility_deleted = visits_on_test_facilities.delete()[0]
-
-            # 3. Any remaining test visits
-            n_visits = Visit.objects.filter(is_test_data=True).delete()[0]
-
-            # 4. Test patients
-            n_patients = Patient.objects.filter(is_test_data=True).delete()[0]
-
-            # 5. Test facilities (now safe — no visits reference them)
-            n_facilities = Facility.objects.filter(is_test_data=True).delete()[0]
-
-        self.stdout.write(self.style.SUCCESS(
-            f"Deleted: {n_facilities} facilities, {n_patients} patients, "
-            f"{n_visits_facility_deleted + n_visits} visits, {n_prescriptions} prescriptions."
-        ))
+        from django.core.management import call_command
+        call_command("cleanup_test_data", confirm=True)
 
     def _seed(self):
         self.stdout.write("Seeding test data…")

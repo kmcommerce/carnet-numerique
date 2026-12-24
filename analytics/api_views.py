@@ -19,16 +19,8 @@ from .csv_export import to_csv_response
 
 
 def _require_superuser(request):
-    """Return 403 Response unless superuser, manager, or advisor."""
-    staff_profile = getattr(request.user, "staff_profile", None)
-    if not (
-        request.user.is_superuser
-        or (staff_profile and staff_profile.role in ("manager", "advisor"))
-    ):
-        return Response(
-            {"detail": "Reports are restricted to managers, advisors, and superusers."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+    if not request.user.is_active or not request.user.is_superuser:
+        return Response({"detail": "Platform administrator required."}, status=403)
     return None
 
 

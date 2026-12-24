@@ -9,7 +9,7 @@ from accounts.models import Staff
 from audit.models import AuditLog
 from facilities.models import Facility
 from labs.models import LabResult
-from patients.models import Patient
+from patients.models import Patient, PatientAccess
 from prescriptions.models import Prescription
 from vaccinations.models import Vaccination
 from visits.models import Visit
@@ -18,11 +18,12 @@ from visits.models import Visit
 @override_settings(SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0)
 class ClinicalSyncTests(APITestCase):
     def setUp(self):
-        self.facility = Facility.objects.create(name="Clinic A", code="A", is_active=True)
-        self.other_facility = Facility.objects.create(name="Clinic B", code="B", is_active=True)
+        self.facility = Facility.objects.create(name="Clinic A", code="A", is_active=True, approved_at=timezone.now())
+        self.other_facility = Facility.objects.create(name="Clinic B", code="B", is_active=True, approved_at=timezone.now())
         self.user = get_user_model().objects.create_user(username="clinician")
         Staff.objects.create(user=self.user, facility=self.facility)
         self.patient = Patient.objects.create(first_name="Synthetic", last_name="Patient")
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
         self.visit = Visit.objects.create(patient=self.patient, facility=self.facility,
                                          staff=self.user, visit_date=timezone.now())
         self.other_visit = Visit.objects.create(patient=self.patient, facility=self.other_facility,

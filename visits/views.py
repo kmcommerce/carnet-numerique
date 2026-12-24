@@ -13,7 +13,7 @@ from prescriptions.models import Prescription
 
 from .models import Visit
 from common.idempotency import extract_client_uuid
-from common.permissions import ClinicalStaffPermission
+from common.permissions import ClinicalStaffPermission, visit_queryset
 from accounts.models import Staff
 from .services import create_visit_idempotent
 from .serializers import VisitReadSerializer, VisitWriteSerializer
@@ -42,9 +42,7 @@ class VisitViewSet(viewsets.ModelViewSet):
         return VisitReadSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        if not self.request.user.is_superuser:
-            qs = qs.filter(facility_id__in=Staff.objects.filter(user=self.request.user, facility__is_active=True).values("facility_id"))
+        qs = visit_queryset(self.request.user)
         patient_id = self.request.query_params.get("patient_id")
         facility_id = self.request.query_params.get("facility_id")
         q = (self.request.query_params.get("q") or "").strip()

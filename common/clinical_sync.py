@@ -1,3 +1,4 @@
+from common.idempotency import receipt
 """Independent append-only clinical records associated with an existing visit."""
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
@@ -63,13 +64,16 @@ def _create(user, payload, client_uuid, model, serializer_cls, key):
     return {"status": "created", key: obj, "errors": None}
 
 
+@receipt("lab_result", LabResult)
 def create_lab_result(user, payload, client_uuid):
     return _create(user, payload, client_uuid, LabResult, LabSyncSerializer, "lab_result")
 
 
+@receipt("prescription", Prescription)
 def create_prescription(user, payload, client_uuid):
     return _create(user, payload, client_uuid, Prescription, PrescriptionSyncSerializer, "prescription")
 
 
+@receipt("vaccination", Vaccination)
 def create_vaccination(user, payload, client_uuid):
     return _create(user, payload, client_uuid, Vaccination, VaccinationSyncSerializer, "vaccination")
