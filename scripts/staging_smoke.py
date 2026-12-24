@@ -49,7 +49,8 @@ print("PASS: health, service worker, manifest, static stylesheet")
 request("/api/v1/patients/", expected=(401,403))
 a, b = login("staging_nurse_a","NURSE_A"), login("staging_nurse_b","NURSE_B")
 manager = login("staging_manager_a","MANAGER_A")
-admin = login("staging_admin","ADMIN")
+request("/api/v1/token/", {"username":"staging_admin", "password":env["STAGING_ADMIN_PASSWORD"]}, expected=(401,403))
+doctor = login("staging_doctor_a","DOCTOR_A")
 ap = request("/api/v1/patients/", token=a)["results"]
 bp = request("/api/v1/patients/", token=b)["results"]
 assert len(ap) == len(bp) == 5 and {p["id"] for p in ap}.isdisjoint({p["id"] for p in bp})
@@ -58,7 +59,7 @@ request(f"/api/v1/patients/{bp[0]['id']}/snapshot/",token=a,expected=(404,))
 request(f"/api/v1/patients/{ap[0]['id']}/snapshot/",token=b,expected=(404,))
 request("/api/v1/patients/",token=manager,expected=(403,))
 request("/api/v1/reports/",token=manager,expected=(403,))
-request("/api/v1/reports/",token=admin)
+request("/api/v1/reports/",token=doctor,expected=(403,))
 print("PASS: authenticated clinic isolation (5 patients each); denied unauthenticated and manager access")
 for token, rows in ((a,ap),(b,bp)):
     for p in rows:
@@ -68,7 +69,7 @@ for token, rows in ((a,ap),(b,bp)):
         assert len(v["lab_results"]) == len(v["prescriptions"]) == len(v["vaccinations"]) == 1
 print("PASS: ten patient snapshots with linked clinical records")
 if args.write:
-    facility = request("/api/v1/visits/",token=a)["results"][0]["facility_id"]
+    facility = request("/api/v1/visits/",token=doctor)["results"][0]["facility_id"]
     ids = [str(uuid.uuid4()) for _ in range(5)]
     batch = [
         {"type":"patient","client_uuid":ids[0],"payload":{"first_name":"Synthetic sync","last_name":"TEST PATIENT","consent_status":"given"}},
@@ -77,13 +78,13 @@ if args.write:
         {"type":"prescription","client_uuid":ids[3],"payload":{"visit_client_uuid":ids[1],"drug_name":"Synthetic medication"}},
         {"type":"vaccination","client_uuid":ids[4],"payload":{"visit_client_uuid":ids[1],"vaccine_name":"Synthetic vaccination","date_given":date.today().isoformat()}},
     ]
-    first=request("/api/v1/sync/",{"items":batch},token=a)["results"]
+    first=request("/api/v1/sync/",{"items":batch},token=doctor)["results"]
     assert [r["status"] for r in first] == ["created"]*5, f"unexpected sync statuses: {[r['status'] for r in first]}"
-    replay=request("/api/v1/sync/",{"items":batch},token=a)["results"]
+    replay=request("/api/v1/sync/",{"items":batch},token=doctor)["results"]
     assert [r["status"] for r in replay] == ["replayed"]*5
     assert [r["id"] for r in replay] == [r["id"] for r in first]
     changed=dict(batch[0],payload=dict(batch[0]["payload"],first_name="Changed fictional payload"))
-    assert request("/api/v1/sync/",{"items":[changed]},token=a)["results"][0]["status"] == "error"
+    assert request("/api/v1/sync/",{"items":[changed]},token=doctor)["results"][0]["status"] == "error"
     assert request("/api/v1/sync/",{"items":batch},token=b)["results"][0]["status"] == "error"
     print("PASS: five sync types, replay, changed payload conflict and cross-clinic rejection")
 print("STAGING HTTP SMOKE PASSED")

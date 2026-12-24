@@ -2,7 +2,7 @@ from common.idempotency import receipt
 from django.db import IntegrityError, transaction
 
 from accounts.models import Staff
-from common.permissions import can_access_visit, can_use_clinical_api, patient_queryset, test_mode
+from common.permissions import can_access_visit, can_use_clinical_api, patient_queryset, test_mode, role_allows, clinical_staff
 from facilities.models import Facility
 from patients.models import Patient
 from labs.models import LabResult
@@ -36,6 +36,11 @@ def create_visit_idempotent(user, payload, client_uuid=None):
     if not write.is_valid():
         return {"status": "error", "visit": None, "errors": write.errors}
     data = write.validated_data
+    staff = clinical_staff(user)
+    if not user.is_superuser and staff and staff.role == "nurse":
+        if data.get("diagnosis") or data.get("prescriptions") or data.get("lab_results"):
+            return {"status": "error", "visit": None, "http_status": 403,
+                    "errors": {"_": ["Nursing encounters may contain nursing notes and vaccinations, not diagnoses, prescriptions or laboratory results."]}}
 
     try:
         patient = patient_queryset(user).get(pk=data["patient_id"])

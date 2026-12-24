@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
 from common.i18n import t
-from common.permissions import clinical_required, patient_queryset, visit_queryset, vaccination_queryset, clinical_staff, test_mode
+from common.permissions import registration_required, active_staff, clinical_required, patient_queryset, visit_queryset, vaccination_queryset, clinical_staff, test_mode
 from django.shortcuts import get_object_or_404, redirect, render
 
 from audit.models import AuditLog
@@ -154,7 +154,7 @@ def _form_uuid(request):
     return uuid.uuid4()
 
 
-@clinical_required
+@registration_required
 def patient_new(request):
     from patients.services import create_patient_idempotent
     uid = _form_uuid(request)
@@ -165,6 +165,9 @@ def patient_new(request):
         if result["status"] != "error":
             patient = result["patient"]
             messages.success(request, t("msg.patient_registered", last=patient.last_name, first=patient.first_name, code=patient.patient_code))
+            staff = active_staff(request.user)
+            if staff and staff.role == "receptionist":
+                return redirect("staff_workbench")
             return redirect("patient_detail", patient_id=patient.id)
         form.is_valid()
         for field, errors in result["errors"].items():
@@ -176,6 +179,10 @@ def patient_new(request):
 
 @clinical_required
 def visit_new(request):
+    from common.permissions import role_allows
+    from django.core.exceptions import PermissionDenied
+    if not role_allows(request.user, "visit"):
+        raise PermissionDenied
     from visits.services import create_visit_idempotent
     uid = _form_uuid(request)
     patient_id = request.GET.get("patient_id") or request.POST.get("patient_id")
@@ -204,16 +211,16 @@ def visit_new(request):
             return redirect("patient_detail", patient_id=patient.id)
         form.add_error(None, "Visit could not be saved; review the submission.")
     return render(request, "visits/new.html", {"patient": patient, "form": form, "formset": formset,
-                  "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid, "offline_scope": _offline_scope(request)})
+                  "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid, "offline_scope": _offline_scope(request), "nursing_only": bool(active_staff(request.user) and active_staff(request.user).role == "nurse" and not request.user.is_superuser)})
 
 
 @clinical_required
 def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
-    from common.permissions import can_use_clinical_api
+    from common.permissions import role_allows
     from django.core.exceptions import PermissionDenied
-    if not can_use_clinical_api(request.user):
+    if not role_allows(request.user, "patient"):
         raise PermissionDenied
     if request.method != "POST":
         messages.error(request, t("msg.consent_via_form"))
@@ -314,12 +321,18 @@ from urllib.parse import urlparse
 
 def landing_view(request):
     if request.user.is_authenticated:
+        if request.user.is_superuser:
+            return redirect("admin_portal:dashboard")
         from facilities.owner_views import _get_owner
         if _get_owner(request):
             return redirect("owner_dashboard")
         from common.permissions import can_use_clinical_api
         if can_use_clinical_api(request.user):
             return redirect("home")
+        from accounts.policy import WORKBENCH_ROLES
+        staff = active_staff(request.user)
+        if staff and staff.role in WORKBENCH_ROLES:
+            return redirect("staff_workbench")
     return render(request, "landing.html")
 
 def staff_chooser(request):

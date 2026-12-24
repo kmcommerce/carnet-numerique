@@ -3,7 +3,7 @@ from common.idempotency import receipt
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
-from common.permissions import can_access_visit
+from common.permissions import can_access_visit, role_allows, work_visit_queryset
 from labs.models import LabResult
 from labs.serializers import LabResultWriteSerializer
 from prescriptions.models import Prescription
@@ -37,7 +37,7 @@ def _create(user, payload, client_uuid, model, serializer_cls, key):
     optional = {LabResult: "result_date", Prescription: "duration_days", Vaccination: "dose_number"}[model]
     values.setdefault(optional, None)
     visit = Visit.objects.select_related("facility", "patient").filter(pk=values.pop("visit_id")).first()
-    if not visit or not can_access_visit(user, visit):
+    if not role_allows(user, key) or not visit or not (can_access_visit(user, visit) or (key == "lab_result" and work_visit_queryset(user).filter(pk=visit.pk).exists())):
         return error("visit_id", "Visit unavailable.")
     if model is Vaccination:
         if values.pop("patient_id", visit.patient_id) != visit.patient_id:

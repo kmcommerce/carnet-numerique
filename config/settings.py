@@ -56,6 +56,7 @@ MIDDLEWARE = [
     "config.middleware.LanguageGateMiddleware","django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.mfa.AdministratorMFAMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -138,7 +139,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "accounts.jwt_auth.StaffJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
@@ -252,3 +253,9 @@ if CARNET_ENV == "staging":
 
 OFFLINE_MANAGED_DEVICES = os.getenv("OFFLINE_MANAGED_DEVICES", "false").lower() in ("1", "true", "yes")
 MIDDLEWARE.append("common.vault.OfflineScopeMiddleware")
+
+# Never permit password-only administrator access in production or staging.
+ADMIN_MFA_REQUIRED = CARNET_ENV in ("production", "staging")
+REQUIRE_VERIFIED_CREDENTIALS = CARNET_ENV == "production"
+PASSWORD_RESET_TIMEOUT = 86400
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "no-reply@carnetnumerique.com")

@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts.models import Staff, UserProfile, OwnerProfile
 from types import SimpleNamespace
+from accounts.invitations import invitation_token
 from facilities.models import Facility
 from patients.models import Patient, PatientAccess
 
@@ -56,6 +57,22 @@ class OnboardingTests(TestCase):
         self.assertTrue(facility.is_test_data)
         self.assertFalse(facility.is_active)
         return SimpleNamespace(user=owner.user, user_id=owner.user_id, facility=facility, facility_id=facility.pk)
+
+    def accept_invitation(self, staff):
+        staff.refresh_from_db()
+        self.assertFalse(staff.user.is_active)
+        self.assertTrue(staff.activation_required)
+        self.assertFalse(staff.user.has_usable_password())
+        url = reverse("staff_invitation", args=[staff.user_id])
+        token = invitation_token.make_token(staff.user)
+        invite_client = Client()
+        response = invite_client.post(url, {"token":token,"new_password1": self.password, "new_password2": self.password})
+        self.assertEqual(response.status_code, 302, response.content)
+        staff.refresh_from_db()
+        self.assertTrue(staff.user.is_active)
+        self.assertFalse(staff.activation_required)
+        self.assertIsNotNone(staff.email_verified_at)
+        self.assertEqual(invite_client.post(url, {"token":token}).status_code, 400)
 
     def add_staff(self):
         response = self.client.post(reverse("owner_personnel_new"), {
@@ -124,7 +141,7 @@ class OnboardingTests(TestCase):
         self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
         staff.refresh_from_db()
         self.assertFalse(staff.approval_pending)
-        self.assertTrue(staff.user.is_active)
+        self.accept_invitation(staff)
         self.assertFalse(staff.user.is_staff)
         self.assertIsNotNone(staff.credential_verified_at)
         self.assertEqual(staff.credential_verified_by, admin)
@@ -243,7 +260,7 @@ class OnboardingTests(TestCase):
         self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
         staff.refresh_from_db()
         self.assertFalse(staff.approval_pending)
-        self.assertTrue(staff.user.is_active)
+        self.accept_invitation(staff)
 
         # The owner can suspend, but reactivation is a new approval request.
         self.client.force_login(owner.user)
@@ -320,7 +337,7 @@ class OnboardingTests(TestCase):
         self.assertTrue(staff.approval_pending)
         created, skipped = create_staff_from_rows([{
             "username": "csv-nurse", "first_name": "QA", "last_name": "Nurse",
-            "facility_code": facility.code, "role": "nurse",
+            "facility_code": facility.code, "role": "nurse", "email": "csv-nurse@example.invalid",
         }])
         self.assertEqual(len(created), 1)
         self.assertFalse(skipped)

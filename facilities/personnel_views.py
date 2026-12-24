@@ -3,7 +3,8 @@ from django.contrib.auth import get_user_model
 from django.shortcuts import render, redirect
 from facilities.models import Facility
 from accounts.models import Staff
-from common.permissions import test_mode
+from common.permissions import test_mode, active_staff
+from accounts.policy import WORKBENCH_ROLES
 from common.i18n import t
 
 User = get_user_model()
@@ -83,11 +84,11 @@ def personnel_login(request):
                     errors.append(t("owner.login_error"))
                 else:
                     staff = Staff.objects.filter(user=auth_user, facility=facility).first()
-                    if staff is None or staff.approval_pending or (staff.credential_review_required and (not staff.credential_verified_at or not staff.credential_verified_by_id)) or staff.is_test_data != test_mode(auth_user) or facility.is_test_data != test_mode(auth_user):
+                    if staff is None or not active_staff(auth_user):
                         errors.append(t("staff.login_wrong_facility"))
                     else:
                         auth_login(request, auth_user)
-                        return redirect("owner_dashboard") if staff.role in ("owner", "manager") else redirect("home")
+                        return redirect("owner_dashboard") if staff.role in ("owner", "manager") else redirect("staff_workbench" if staff.role in WORKBENCH_ROLES else "home")
 
         return render(
             request,

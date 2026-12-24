@@ -29,7 +29,7 @@ class CriticalHardeningTests(APITestCase):
         PatientAccess.objects.create(patient=self.p, facility=self.a)
         self.client.force_authenticate(self.u)
 
-    def clinician(self, name, facility, role="nurse"):
+    def clinician(self, name, facility, role="doctor"):
         user = get_user_model().objects.create_user(username=name, password="example", is_staff=True)
         Staff.objects.create(user=user, facility=facility, role=role)
         return user

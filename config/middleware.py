@@ -8,7 +8,7 @@ class LanguageGateMiddleware:
     EXEMPT_PREFIXES = (
         "/language/", "/static/", "/media/", "/admin/", "/admin-portal/",
         "/api/", "/favicon.ico", "/robots.txt",
-        "/healthz/", "/sw.js", "/manifest.webmanifest", "/offline/",
+        "/healthz/", "/account/", "/sw.js", "/manifest.webmanifest", "/offline/",
     )
 
     def __init__(self, get_response):

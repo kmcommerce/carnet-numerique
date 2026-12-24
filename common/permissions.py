@@ -6,21 +6,92 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
 from accounts.models import Staff
+from accounts.policy import credentials_current, CLINICIANS, WORKBENCH_ROLES
 
 
 def test_mode(user):
     return bool(getattr(getattr(user, "user_profile", None), "test_mode", False))
 
 
-def clinical_staff(user):
+def active_staff(user):
     if not user or not user.is_authenticated or not user.is_active:
         return None
-    row = Staff.objects.filter(user=user, approval_pending=False, facility__is_active=True, facility__approved_at__isnull=False,
-                               role__in=["nurse", "doctor", "advisor"]).filter(Q(credential_review_required=False) | Q(credential_verified_at__isnull=False, credential_verified_by__isnull=False)).select_related("facility").first()
-    if row and row.facility.is_test_data == test_mode(user):
+    row = Staff.objects.filter(user=user, approval_pending=False, activation_required=False, suspended_at__isnull=True,
+                               facility__is_active=True, facility__approved_at__isnull=False).select_related("facility").first()
+    if row and row.facility.is_test_data == row.is_test_data == test_mode(user) and credentials_current(row):
         if row.role != "advisor" or (test_mode(user) and row.is_test_data):
             return row
     return None
+
+
+def clinical_staff(user):
+    row = active_staff(user)
+    return row if row and row.role in CLINICIANS + ("advisor",) else None
+
+
+def role_allows(user, capability):
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    if user.is_superuser:
+        return False  # Platform oversight is not clinical practice.
+    row = active_staff(user)
+    if not row:
+        return False
+    rules = {
+        "doctor": {"patient", "visit", "lab_result", "prescription", "vaccination"},
+        "nurse": {"patient", "visit", "vaccination"},
+        "advisor": {"patient", "visit", "lab_result", "prescription", "vaccination"},
+        "receptionist": {"patient"},
+        "lab_technician": {"lab_result"},
+        "pharmacist": {"dispense"},
+    }
+    return capability in rules.get(row.role, set())
+
+
+def registration_queryset(user):
+    from patients.models import Patient
+    if not role_allows(user, "patient"):
+        return Patient.objects.none()
+    if user.is_superuser:
+        return Patient.objects.filter(is_test_data=test_mode(user))
+    staff = active_staff(user)
+    return Patient.objects.filter(is_test_data=staff.is_test_data,
+        access_grants__facility=staff.facility).filter(
+        Q(access_grants__expires_at__isnull=True, access_grants__facility=staff.facility)
+        | Q(access_grants__expires_at__gt=timezone.now(), access_grants__facility=staff.facility)).distinct()
+
+
+def work_visit_queryset(user):
+    from visits.models import Visit
+    from patients.models import PatientAccess
+    staff = active_staff(user)
+    if not staff or staff.role not in ("lab_technician", "pharmacist"):
+        return Visit.objects.none()
+    grants = PatientAccess.objects.filter(facility=staff.facility).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).values("patient_id")
+    return Visit.objects.filter(facility=staff.facility, patient_id__in=grants, is_test_data=staff.is_test_data,
+                                patient__is_test_data=staff.is_test_data)
+
+
+def can_access_operation(user, kind, obj):
+    if not role_allows(user, kind):
+        return False
+    if kind == "patient":
+        return registration_queryset(user).filter(pk=obj.pk).exists()
+    visit = obj if kind == "visit" else obj.visit
+    if clinical_staff(user) or user.is_superuser:
+        return can_access_visit(user, visit)
+    return kind == "lab_result" and work_visit_queryset(user).filter(pk=visit.pk).exists()
+
+
+def registration_required(view):
+    @login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not role_allows(request.user, "patient"):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return wrapped
 
 
 def can_use_clinical_api(user):

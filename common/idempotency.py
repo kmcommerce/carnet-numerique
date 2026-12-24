@@ -36,7 +36,7 @@ def receipt(kind, model):
     from django.core.serializers.json import DjangoJSONEncoder
     from django.db import transaction, IntegrityError
     from common.models import OperationReceipt
-    from common.permissions import can_use_clinical_api, clinical_staff, test_mode, patient_queryset, can_access_visit
+    from common.permissions import role_allows, active_staff, test_mode, can_access_operation
     from audit.models import AuditLog
 
     def decorate(fn):
@@ -45,10 +45,10 @@ def receipt(kind, model):
             def conflict():
                 return {"status": "error", kind: None, "http_status": 409,
                         "errors": {"client_uuid": ["Operation conflict or unavailable record."]}}
-            if not can_use_clinical_api(user):
-                return conflict()
+            if not role_allows(user, kind):
+                return {"status": "error", kind: None, "http_status": 403, "errors": {"_": ["Role not authorized for this operation."]}}
             client_uuid = client_uuid or uuid.uuid4()
-            staff = clinical_staff(user)
+            staff = active_staff(user)
             scope = f"{staff.facility_id if staff else 'platform'}:{test_mode(user)}"
             payload = dict(payload)
             payload.pop("client_uuid", None)
@@ -66,8 +66,7 @@ def receipt(kind, model):
                     obj = model.objects.filter(pk=row.target_id).first()
                     if not obj:
                         return conflict()
-                    allowed = (patient_queryset(user).filter(pk=obj.pk).exists() if kind == "patient"
-                               else can_access_visit(user, obj if kind == "visit" else obj.visit))
+                    allowed = can_access_operation(user, kind, obj)
                     if not allowed:
                         return conflict()
                     return {"status": "replayed", kind: obj, "errors": None}

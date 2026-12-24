@@ -58,6 +58,7 @@
         {% if form.notes.errors %}<div class="error">{{ form.notes.errors }}</div>{% endif %}
     </div>
 
+    {% if not nursing_only %}
     <div class="field">
         <label for="{{ form.diagnosis.id_for_label }}">{% tr "visit.diagnosis" %}</label>
         {{ form.diagnosis }}
@@ -158,6 +159,9 @@
         </template>
     </div>
 
+    {% else %}
+    {{ formset.management_form }}{{ lab_formset.management_form }}
+    {% endif %}
     <h2>Vaccinations</h2>
     <p class="muted small">Optional — vaccines given during this visit.</p>
     <div data-formset="vaccinations">

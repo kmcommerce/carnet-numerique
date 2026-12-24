@@ -18,7 +18,7 @@ class SyncBatchTests(APITestCase):
             region="CE", is_active=True, approved_at=timezone.now(),
         )
         Staff.objects.create(user=self.user, full_name="Sync User",
-                             facility=self.facility, role="nurse")
+                             facility=self.facility, role="doctor")
         self.patient = Patient.objects.create(
             first_name="Sync", last_name="Patient", phone="699000111",
             consent_status="given",
@@ -113,7 +113,7 @@ class HeaderIdempotencyTests(APITestCase):
             region="CE", is_active=True, approved_at=timezone.now(),
         )
         Staff.objects.create(user=self.user, full_name="HDR Staff",
-                             facility=self.facility, role="nurse")
+                             facility=self.facility, role="doctor")
         self.patient = Patient.objects.create(
             first_name="HDR", last_name="Patient", phone="699000333",
             consent_status="given",
@@ -148,7 +148,7 @@ class StaffOfflineAssetsTests(APITestCase):
             region="CE", is_active=True, approved_at=timezone.now(),
         )
         Staff.objects.create(user=self.user, full_name="Assets Staff",
-                             facility=self.facility, role="nurse")
+                             facility=self.facility, role="doctor")
         self.patient = Patient.objects.create(
             first_name="AS", last_name="Patient", phone="699000444",
             consent_status="given",
@@ -189,7 +189,7 @@ class PatientSyncTests(APITestCase):
             region="CE", is_active=True, approved_at=timezone.now(),
         )
         Staff.objects.create(user=self.user, full_name="Pat Staff",
-                             facility=self.facility, role="nurse")
+                             facility=self.facility, role="doctor")
 
     def _item(self, client_uuid, phone="699000777", **over):
         payload = {
@@ -265,7 +265,7 @@ class VisitNestedSyncTests(APITestCase):
             region="CE", is_active=True, approved_at=timezone.now(),
         )
         Staff.objects.create(user=self.user, full_name="VNS Staff",
-                             facility=self.facility, role="nurse")
+                             facility=self.facility, role="doctor")
         self.patient = Patient.objects.create(
             first_name="VNS", last_name="Patient", phone="699001111",
             consent_status="given",

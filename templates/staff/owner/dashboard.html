@@ -48,20 +48,24 @@
     <li>
       <div><strong>{{ m.full_name }}</strong><div class="muted small">{% tr_choice "staff_role" m.role m.get_role_display %}{% if m.user.email %} · {{ m.user.email }}{% endif %}</div></div>
       <div>
-        {% if m.approval_pending %}<span class="badge status-wait">{% tr "owner.staff_pending" %}</span>
+        {% if m.suspended_at %}<span class="badge badge-declined">{% tr "owner.facility_suspended" %}</span>
+        {% elif m.approval_pending %}<span class="badge status-wait">{% tr "owner.staff_pending" %}</span>
+        {% elif m.activation_required %}<span class="badge status-wait">{% tr "owner.awaiting_invite" %}</span>
+        {% elif not m.credentials_current %}<span class="badge status-wait">{% tr "owner.review_required" %}</span>
         {% elif m.user.is_active and is_approved %}<span class="badge badge-ok">{% tr "owner.active" %}</span>
         {% elif m.user.is_active %}<span class="badge status-wait">{% tr "owner.dashboard_pending" %}</span>
         {% else %}<span class="badge badge-declined">{% tr "owner.disabled" %}</span>{% endif %}
       </div>
-      {% if m.role == "doctor" or m.role == "nurse" %}
+      {% if m.role in manageable_roles %}
       {% if not m.user.is_superuser and not m.user.is_staff %}
       <div class="member-actions">
         <a class="btn btn-secondary btn-sm" href="{% url 'owner_personnel_edit' m.id %}">{% tr "owner.edit" %}</a>
-        {% if is_approved and not m.approval_pending %}
+        {% if is_approved %}{% if not m.approval_pending or m.suspended_at %}
         <form method="post" action="{% url 'owner_personnel_toggle' m.id %}">{% csrf_token %}
+          <label>{% tr "owner.suspend_reason" %}<input name="reason" maxlength="500"></label>
           <button type="submit" class="btn btn-secondary btn-sm">{% if m.user.is_active %}{% tr "owner.deactivate" %}{% else %}{% tr "owner.request_reactivation" %}{% endif %}</button>
         </form>
-        {% endif %}
+        {% endif %}{% endif %}
       </div>
       {% endif %}
       {% endif %}

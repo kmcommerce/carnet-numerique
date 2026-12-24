@@ -10,6 +10,9 @@ class Staff(models.Model):
         NURSE = "nurse", "Nurse (clinical)"
         DOCTOR = "doctor", "Doctor"
         MANAGER = "manager", "Facility Manager"
+        RECEPTIONIST = "receptionist", "Receptionist"
+        LAB_TECHNICIAN = "lab_technician", "Laboratory technician"
+        PHARMACIST = "pharmacist", "Pharmacist"
         ADVISOR = "advisor", "IT Consultant (test mode)"
 
     user = models.OneToOneField(
@@ -36,11 +39,22 @@ class Staff(models.Model):
     credential_verified_at = models.DateTimeField(null=True, blank=True)
     credential_verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="verified_clinicians")
     credential_verification_reference = models.CharField(max_length=200, blank=True)
+    credential_expires_on = models.DateField(null=True, blank=True)
+    credential_review_due = models.DateField(null=True, blank=True)
+    # All new accounts require staff-controlled activation, including after a reset.
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    activation_required = models.BooleanField(default=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["full_name"]
         verbose_name_plural = "Staff"
+        constraints = [models.UniqueConstraint(
+            models.functions.Lower("credential_authority"), models.functions.Lower("credential_number"), "is_test_data",
+            condition=models.Q(credential_verified_at__isnull=False, credential_review_due__isnull=False),
+            name="unique_current_credential_identity",
+        )]
 
     def save(self, *args, **kwargs):
         if not self.full_name and self.user_id:
@@ -93,3 +107,31 @@ class OwnerProfile(models.Model):
 
     def get_role_display(self):
         return "Facility Owner"
+
+
+class CredentialReview(models.Model):
+    """Append-only review decisions; evidence references, never document contents."""
+    staff = models.ForeignKey(Staff, on_delete=models.PROTECT, related_name="credential_reviews")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="credential_decisions")
+    decision = models.CharField(max_length=32)
+    reason = models.CharField(max_length=500)
+    reference = models.CharField(max_length=200, blank=True)
+    role = models.CharField(max_length=20)
+    credential_number = models.CharField(max_length=120, blank=True)
+    credential_authority = models.CharField(max_length=200, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
+    review_due = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+
+class AdministratorMFA(models.Model):
+    """Operator-enrolled TOTP device; secret encrypted at rest."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="administrator_mfa")
+    encrypted_secret = models.TextField()
+    generation = models.CharField(max_length=64)
+    last_counter = models.BigIntegerField(default=-1)
+    failures = models.PositiveIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)

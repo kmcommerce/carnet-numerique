@@ -99,3 +99,6 @@ This keeps the staging volume. Remove only the newly added staging Caddy block i
 ## Acceptance evidence
 - GitHub Actions staging run: Docker build, PostgreSQL migrations and seed (run twice), Gunicorn startup and health, HTTP scope/snapshot checks, all five sync record kinds and repeated request handling, pg_dump/pg_restore counts. It destroys the disposable stack after the run.
 - GCP staging: record separately the VM checkout revision, resource capacity, Caddy validation and distinct hostname, actual health response, synthetic counts, restore results, and manual Android/desktop tests. Until checked, the persistent VM deployment is **not verified**.
+
+## Mandatory administrator MFA and role security
+Follow [ROLE_SECURITY.md](ROLE_SECURITY.md) before upgrading: back up, reconcile queued offline work, migrate, enroll each staging administrator via trusted terminal, then restart. Administrator bearer-token access is intentionally disabled; use the MFA browser session. Do not reseed persistent QA data.

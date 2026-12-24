@@ -67,8 +67,15 @@ def offline_lease(request):
         return JsonResponse({"detail": "Offline device access disabled or not approved."}, status=403,
                             headers={"Cache-Control": "no-store"})
     key = salted_hmac("carnet-offline-key-v1", scope, algorithm="sha256").digest()
+    staff = clinical_staff(request.user)
+    from datetime import datetime, time, timedelta
+    until = timezone.now() + timedelta(hours=4)
+    for deadline in (staff.credential_expires_on, staff.credential_review_due):
+        if deadline:
+            cutoff = timezone.make_aware(datetime.combine(deadline + timedelta(days=1), time.min))
+            until = min(until, cutoff)
     return JsonResponse({"scope": scope, "key": base64.b64encode(key).decode(),
-                         "expires": int(timezone.now().timestamp() * 1000) + 4 * 3600 * 1000},
+                         "expires": int(until.timestamp() * 1000)},
                         headers={"Cache-Control": "no-store"})
 
 

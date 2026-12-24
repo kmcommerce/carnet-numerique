@@ -1,0 +1,19 @@
+{% extends "portal_base.html" %}
+{% block title %}Activate account / Activer le compte{% endblock %}
+{% block main_class %}form-main structured-form{% endblock %}
+{% block content %}
+<h1>Activate staff account / Activer le compte du personnel</h1>
+{% if invalid %}<p class="alert alert-error">Link invalid, expired or account not approved. Contact the platform administrator. / Lien invalide, expiré ou compte non approuvé. Contactez l’administrateur.</p>
+{% else %}<p>Choose your own password. / Choisissez votre propre mot de passe.</p>
+<form method="post">{% csrf_token %}<label id="token-label">Invitation code / Code d’invitation<input id="invite-token" name="token" value="{{ token|default:'' }}" required autocomplete="off"></label>{{ form.as_p }}<button type="submit">Activate / Activer</button></form><script>
+(function () {
+  var input = document.getElementById("invite-token");
+  if (!input) return;
+  if (location.hash.length > 1) {
+    input.value = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname);
+  }
+  if (input.value) document.getElementById("token-label").hidden = true;
+})();
+</script>{% endif %}
+{% endblock %}

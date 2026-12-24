@@ -3,7 +3,7 @@ from django.db import IntegrityError, transaction
 
 from .forms import PatientForm
 from .models import Patient, PatientAccess
-from common.permissions import can_use_clinical_api, clinical_staff, test_mode, patient_queryset
+from common.permissions import role_allows, active_staff, test_mode, registration_queryset
 
 
 @receipt("patient", Patient)
@@ -14,10 +14,10 @@ def create_patient_idempotent(user, payload, client_uuid=None):
     Returns:
         {"status": "created"|"replayed"|"error", "patient": Patient|None, "errors": dict|None}
     """
-    if not can_use_clinical_api(user):
+    if not role_allows(user, "patient"):
         return {"status": "error", "patient": None, "errors": {"_": ["Clinical access required."]}}
     if client_uuid is not None:
-        existing = patient_queryset(user).filter(client_uuid=client_uuid).first()
+        existing = registration_queryset(user).filter(client_uuid=client_uuid).first()
         if existing:
             return {"status": "replayed", "patient": existing, "errors": None}
 
@@ -37,11 +37,11 @@ def create_patient_idempotent(user, payload, client_uuid=None):
                     pass
             patient.is_test_data = test_mode(user)
             patient.save()
-            staff = clinical_staff(user)
+            staff = active_staff(user)
             if staff:
                 PatientAccess.objects.create(patient=patient, facility=staff.facility)
     except IntegrityError:
-        existing = patient_queryset(user).filter(client_uuid=client_uuid).first()
+        existing = registration_queryset(user).filter(client_uuid=client_uuid).first()
         if existing:
             return {"status": "replayed", "patient": existing, "errors": None}
         return {"status": "error", "patient": None,

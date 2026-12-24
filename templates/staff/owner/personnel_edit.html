@@ -17,8 +17,8 @@
         {% for k, label in roles %}<option value="{{ k }}" {% if data.role|default:target.role == k %}selected{% endif %}>{% tr_choice "staff_role" k label %}</option>{% endfor %}
       </select>
     </label>
-    <label>{% tr "owner.credential_number" %}<input name="credential_number" maxlength="120" value="{{ data.credential_number|default:target.credential_number }}" required></label>
-    <label>{% tr "owner.credential_authority" %}<input name="credential_authority" maxlength="200" value="{{ data.credential_authority|default:target.credential_authority }}" required></label>
+    <label>{% tr "owner.credential_number" %}<input name="credential_number" maxlength="120" value="{{ data.credential_number|default:target.credential_number }}"></label>
+    <label>{% tr "owner.credential_authority" %}<input name="credential_authority" maxlength="200" value="{{ data.credential_authority|default:target.credential_authority }}"></label>
     <button type="submit">{% tr "owner.personnel_edit_submit" %}</button>
   </form>
 

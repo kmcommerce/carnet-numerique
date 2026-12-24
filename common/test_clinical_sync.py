@@ -21,7 +21,7 @@ class ClinicalSyncTests(APITestCase):
         self.facility = Facility.objects.create(name="Clinic A", code="A", is_active=True, approved_at=timezone.now())
         self.other_facility = Facility.objects.create(name="Clinic B", code="B", is_active=True, approved_at=timezone.now())
         self.user = get_user_model().objects.create_user(username="clinician")
-        Staff.objects.create(user=self.user, facility=self.facility)
+        Staff.objects.create(user=self.user, facility=self.facility, role="doctor")
         self.patient = Patient.objects.create(first_name="Synthetic", last_name="Patient")
         PatientAccess.objects.create(patient=self.patient, facility=self.facility)
         self.visit = Visit.objects.create(patient=self.patient, facility=self.facility,
