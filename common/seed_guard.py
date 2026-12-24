@@ -4,9 +4,10 @@ from django.conf import settings
 from django.core.management.base import CommandError
 
 
-def require_isolated_database():
+def require_isolated_database(*, allow_staging=False):
     name = str(settings.DATABASES["default"]["NAME"])
-    if (settings.CARNET_ENV not in ("test", "development")
+    allowed = ("test", "development", "staging") if allow_staging else ("test", "development")
+    if (settings.CARNET_ENV not in allowed
             or os.getenv("SEED_MODE", "").lower() not in ("true", "1", "yes")
             or name not in ("carnet_demo", "carnet_test", ":memory:")):
         raise CommandError("Requires nonproduction CARNET_ENV, SEED_MODE=true and isolated carnet_demo/carnet_test database.")

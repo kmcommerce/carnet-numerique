@@ -30,6 +30,7 @@
 </style>
 </head>
 <body>
+{% if IS_STAGING %}<div role="status" style="background:#ffdb70;color:#291b00;padding:10px;text-align:center;font-weight:bold">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
 <a class="portal-back" href="/">{% tr "common.back_home" %}</a>
 
     <header class="patient-header">

@@ -73,6 +73,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
+                "common.staging.context",
             ],
         },
     },
@@ -212,7 +213,7 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 # Production must be explicitly configured; only development/test may use local defaults.
 from django.core.exceptions import ImproperlyConfigured
 CARNET_ENV = os.getenv("CARNET_ENV", "development" if DEBUG else "production")
-if CARNET_ENV not in ("development", "test", "production"):
+if CARNET_ENV not in ("development", "test", "staging", "production"):
     raise ImproperlyConfigured("Invalid CARNET_ENV")
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
@@ -233,6 +234,21 @@ if CARNET_ENV == "production":
         raise ImproperlyConfigured("Production requires a configured SMS provider")
     if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not EMAIL_HOST:
         raise ImproperlyConfigured("Production requires SMTP configuration")
+
+if CARNET_ENV == "staging":
+    if DEBUG or DATABASES["default"]["NAME"] != "carnet_demo" or DATABASES["default"]["USER"] != "carnet_staging" or DATABASES["default"]["HOST"] != "db":
+        raise ImproperlyConfigured("Staging is restricted to its isolated PostgreSQL service")
+    if len(SECRET_KEY) < 50 or SECRET_KEY.startswith(("REPLACE", "insecure", "replace")) or not DATABASES["default"]["PASSWORD"]:
+        raise ImproperlyConfigured("Staging requires independent strong credentials")
+    if any(h in ("*", "carnetnumerique.com", "www.carnetnumerique.com") for h in ALLOWED_HOSTS):
+        raise ImproperlyConfigured("Staging must not serve the production hostname")
+    if os.getenv("SMS_ENABLED", "").lower() not in ("false", "0", "no"):
+        raise ImproperlyConfigured("Staging must disable SMS")
+    if EMAIL_BACKEND != "django.core.mail.backends.locmem.EmailBackend":
+        raise ImproperlyConfigured("Staging email must remain in memory")
+    if not SECURE_SSL_REDIRECT or not SESSION_COOKIE_SECURE or not CSRF_COOKIE_SECURE:
+        if set(ALLOWED_HOSTS) - {"localhost", "127.0.0.1", "testserver"}:
+            raise ImproperlyConfigured("Only an isolated loopback staging test may use HTTP")
 
 OFFLINE_MANAGED_DEVICES = os.getenv("OFFLINE_MANAGED_DEVICES", "false").lower() in ("1", "true", "yes")
 MIDDLEWARE.append("common.vault.OfflineScopeMiddleware")

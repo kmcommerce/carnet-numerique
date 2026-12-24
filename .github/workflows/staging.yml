@@ -1,0 +1,41 @@
+name: Disposable staging deployment
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate isolated disposable credentials
+        run: python3 scripts/init_staging_env.py --host localhost --local-http
+      - name: Build staging WSGI image
+        run: bash scripts/staging_compose.sh build web
+      - name: Start isolated PostgreSQL
+        run: bash scripts/staging_compose.sh up -d --wait db
+      - name: Migrate and validate configuration
+        run: |
+          bash scripts/staging_compose.sh run --rm web python manage.py migrate --noinput
+          bash scripts/staging_compose.sh run --rm web python manage.py check
+          bash scripts/staging_compose.sh run --rm web python manage.py makemigrations --check --dry-run
+      - name: Seed exactly ten synthetic patients (idempotence check)
+        run: |
+          bash scripts/staging_compose.sh run --rm seed
+          bash scripts/staging_compose.sh run --rm seed
+      - name: Deploy web application and wait for health
+        run: bash scripts/staging_compose.sh up -d --wait web
+      - name: HTTP staging smoke tests
+        run: python3 scripts/staging_smoke.py --write
+      - name: Backup and restore in isolated database
+        run: bash scripts/staging_restore_check.sh
+      - name: Remove disposable stack and credentials
+        if: always()
+        run: |
+          if [ -f .env.staging ]; then
+            bash scripts/staging_compose.sh down --volumes --remove-orphans
+            rm -f .env.staging
+          fi

@@ -1,0 +1,75 @@
+name: carnet-staging
+x-web-env: &web-env
+  CARNET_ENV: staging
+  DJANGO_DEBUG: "False"
+  DJANGO_SECRET_KEY: ${STAGING_SECRET_KEY:?Run scripts/init_staging_env.py first}
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,${STAGING_HOST:?Set STAGING_HOST}
+  CSRF_TRUSTED_ORIGINS: https://${STAGING_HOST}
+  SECURE_SSL_REDIRECT: ${STAGING_HTTPS:-True}
+  SECURE_COOKIES: ${STAGING_HTTPS:-True}
+  POSTGRES_DB: carnet_demo
+  POSTGRES_USER: carnet_staging
+  POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  SMS_ENABLED: "False"
+  EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+  OFFLINE_MANAGED_DEVICES: "True"
+  SEED_MODE: "False"
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: carnet_demo
+      POSTGRES_USER: carnet_staging
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [staging]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carnet_staging -d carnet_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  web:
+    image: carnet-staging-web:local
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    restart: unless-stopped
+    environment: *web-env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [staging]
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-8001}:8000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "3", "-H", "X-Forwarded-Proto: https", "http://localhost:8000/healthz/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  seed:
+    image: carnet-staging-web:local
+    profiles: [tools]
+    environment:
+      <<: *web-env
+      SEED_MODE: "True"
+      STAGING_ADMIN_PASSWORD: ${STAGING_ADMIN_PASSWORD:?Set STAGING_ADMIN_PASSWORD}
+      STAGING_NURSE_A_PASSWORD: ${STAGING_NURSE_A_PASSWORD:?Set STAGING_NURSE_A_PASSWORD}
+      STAGING_DOCTOR_A_PASSWORD: ${STAGING_DOCTOR_A_PASSWORD:?Set STAGING_DOCTOR_A_PASSWORD}
+      STAGING_MANAGER_A_PASSWORD: ${STAGING_MANAGER_A_PASSWORD:?Set STAGING_MANAGER_A_PASSWORD}
+      STAGING_NURSE_B_PASSWORD: ${STAGING_NURSE_B_PASSWORD:?Set STAGING_NURSE_B_PASSWORD}
+      STAGING_DOCTOR_B_PASSWORD: ${STAGING_DOCTOR_B_PASSWORD:?Set STAGING_DOCTOR_B_PASSWORD}
+      STAGING_MANAGER_B_PASSWORD: ${STAGING_MANAGER_B_PASSWORD:?Set STAGING_MANAGER_B_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [staging]
+    command: ["python", "manage.py", "seed_staging_data"]
+networks:
+  staging:
+    driver: bridge
+volumes:
+  pgdata:
