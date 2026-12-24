@@ -102,3 +102,7 @@ This keeps the staging volume. Remove only the newly added staging Caddy block i
 
 ## Mandatory administrator MFA and role security
 Follow [ROLE_SECURITY.md](ROLE_SECURITY.md) before upgrading: back up, reconcile queued offline work, migrate, enroll each staging administrator via trusted terminal, then restart. Administrator bearer-token access is intentionally disabled; use the MFA browser session. Do not reseed persistent QA data.
+
+## Scheduled encrypted backup (staging only)
+
+See [BACKUP_RECOVERY.md](BACKUP_RECOVERY.md) for public-key-encrypted snapshots, optional dedicated Cloud Storage upload, operator-approved timer, exact-archive restore verification and recovery evidence. The disposable CI checks the encrypted path; real cloud permissions and VM scheduling need independent verification. Do not use production credentials or install the recovery private key on the usual VM.

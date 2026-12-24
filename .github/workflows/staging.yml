@@ -32,6 +32,26 @@ jobs:
         run: python3 scripts/staging_smoke.py --write
       - name: Backup and restore in isolated database
         run: bash scripts/staging_restore_check.sh
+      - name: Backup script failure-path tests
+        run: bash scripts/test_staging_backup.sh
+      - name: Encrypted backup and exact-archive recovery
+        run: |
+          export BACKUP_DIR="$RUNNER_TEMP/carnet-encrypted-backup"
+          export BACKUP_GPG_HOME="$RUNNER_TEMP/carnet-recovery-key"
+          mkdir -m 700 "$BACKUP_GPG_HOME"
+          # Disposable synthetic CI key only. Never generate a real recovery key on a backup VM.
+          gpg --homedir "$BACKUP_GPG_HOME" --batch --pinentry-mode loopback --passphrase "" --quick-generate-key "Disposable staging recovery" default default 1d
+          export BACKUP_RECIPIENT="$(gpg --homedir "$BACKUP_GPG_HOME" --batch --with-colons --fingerprint --list-keys | awk -F: '$1=="fpr"{print $10;exit}')"
+          bash scripts/staging_backup.sh
+          archive="$(find "$BACKUP_DIR" -type f -name '*.pgdump.gpg' -print -quit)"
+          bash scripts/staging_backup_restore.sh "$archive"
+          # Corrupted archive must fail before creating a restore database.
+          printf 'tamper' >> "$archive"
+          if bash scripts/staging_backup_restore.sh "$archive"; then
+            echo "ERROR: tampered backup was accepted"
+            exit 1
+          fi
+          rm -rf "$BACKUP_DIR" "$BACKUP_GPG_HOME"
       - name: Remove disposable stack and credentials
         if: always()
         run: |
