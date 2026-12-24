@@ -4,30 +4,30 @@
 {% block main_class %}form-main structured-form{% endblock %}
 {% block content %}
 
-  <a class="back-link" href="{% url 'owner_login' %}">{% tr "owner.sign_in_existing" %}</a>
+  {% if additional %}<a class="back-link" href="{% url 'owner_dashboard' %}">← {% tr "owner.facility_list" %}</a>{% else %}<a class="back-link" href="{% url 'owner_login' %}">{% tr "owner.sign_in_existing" %}</a>{% endif %}
   <h1>{% tr "owner.register_title" %}</h1>
   <p class="lede">{% tr "owner.register_lede" %}</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
-    <fieldset>
+    {% if not additional %}<fieldset>
       <legend>{% tr "owner.account_legend" %}</legend>
       <label>{% tr "owner.full_name" %}<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
       <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
       <label>{% tr "owner.phone" %}<input name="phone" value="{{ data.phone|default:'' }}"></label>
       <label>{% tr "owner.password" %}<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-    </fieldset>
+    </fieldset>{% endif %}
     <fieldset>
       <legend>{% tr "owner.facility_legend" %}</legend>
-      <label>{% tr "owner.facility_name" %}<input name="facility_name" value="{{ data.facility_name|default:'' }}" required></label>
-      <label>{% tr "owner.facility_phone" %}<input name="facility_phone" value="{{ data.facility_phone|default:'' }}"></label>
+      <label>{% tr "owner.facility_name" %}<input maxlength="200" name="facility_name" value="{{ data.facility_name|default:'' }}" required></label>
+      <label>{% tr "owner.facility_phone" %}<input maxlength="40" name="facility_phone" value="{{ data.facility_phone|default:'' }}"></label>
       <div class="row">
-        <label>{% tr "owner.quartier" %}<input name="quartier" value="{{ data.quartier|default:'' }}"></label>
-        <label>{% tr "owner.city" %}<input name="city" value="{{ data.city|default:'' }}"></label>
+        <label>{% tr "owner.quartier" %}<input maxlength="120" name="quartier" value="{{ data.quartier|default:'' }}"></label>
+        <label>{% tr "owner.city" %}<input maxlength="120" name="city" value="{{ data.city|default:'' }}"></label>
       </div>
       <div class="row">
-        <label>{% tr "owner.region" %}<input name="region" value="{{ data.region|default:'' }}"></label>
-        <label>{% tr "owner.landmark" %}<input name="landmark" value="{{ data.landmark|default:'' }}"></label>
+        <label>{% tr "owner.region" %}<select name="region"><option value="">—</option>{% for code,label in regions %}<option value="{{ code }}" {% if data.region == code %}selected{% endif %}>{% tr_choice "region" code label %}</option>{% endfor %}</select></label>
+        <label>{% tr "owner.landmark" %}<input maxlength="200" name="landmark" value="{{ data.landmark|default:'' }}"></label>
       </div>
     </fieldset>
     <button type="submit">{% tr "owner.submit" %}</button>

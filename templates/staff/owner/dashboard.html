@@ -10,8 +10,25 @@
   <div><p class="hero-context">{{ owner.full_name }} · {% tr_choice "staff_role" owner.role owner.get_role_display %}</p>
   <h1>{{ facility.name }}</h1>
   <p>{{ facility.code }}{% if facility.city %} · {{ facility.city }}{% endif %} · {% if is_approved %}{% tr "owner.dashboard_approved" %}{% else %}{% tr "owner.dashboard_pending" %}{% endif %}</p></div>
-  <a class="btn hero-action" href="{% url 'owner_personnel_new' %}">{% tr "owner.dashboard_add" %}</a>
+  <div class="page-actions">
+    {% if owner.role == "owner" %}<a class="btn hero-action" href="{% url 'owner_facility_new' %}">{% tr "owner.add_facility" %}</a>{% endif %}
+    <a class="btn hero-action" href="{% url 'owner_personnel_new' %}?facility={{ facility.id }}">{% tr "owner.dashboard_add" %}</a>
+  </div>
 </section>
+{% if owner.role == "owner" %}
+<section class="card">
+  <h2>{% tr "owner.facility_list" %}</h2>
+  <ul class="member-list">
+    {% for f in facilities %}
+    <li>
+      <div><strong>{{ f.name }}</strong><div class="muted small">{{ f.code }}{% if f.city %} · {{ f.city }}{% endif %}</div></div>
+      <div>{% if f.is_active and f.approved_at %}<span class="badge badge-ok">{% tr "owner.dashboard_approved" %}</span>{% else %}<span class="badge status-wait">{% tr "owner.dashboard_pending" %}</span>{% endif %}</div>
+      <div>{% if f.id == facility.id %}<span class="muted small">{% tr "owner.current_facility" %}</span>{% else %}<a class="btn btn-secondary btn-sm" href="{% url 'owner_dashboard' %}?facility={{ f.id }}">{% tr "owner.select_facility" %}</a>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if not is_approved %}<div class="alert alert-warning" role="status">{% tr "owner.dashboard_pending_warn" %}</div>{% endif %}
 <div class="stats-grid">
   <div class="stat-card stat-blue"><span>{% tr "owner.staff_total" %}</span><strong>{{ members|length }}</strong></div>
@@ -37,7 +54,7 @@
         <a class="btn btn-secondary btn-sm" href="{% url 'owner_personnel_edit' m.id %}">{% tr "owner.edit" %}</a>
         {% if is_approved and not m.approval_pending %}
         <form method="post" action="{% url 'owner_personnel_toggle' m.id %}">{% csrf_token %}
-          <button type="submit" class="btn btn-secondary btn-sm">{% if m.user.is_active %}{% tr "owner.deactivate" %}{% else %}{% tr "owner.reactivate" %}{% endif %}</button>
+          <button type="submit" class="btn btn-secondary btn-sm">{% if m.user.is_active %}{% tr "owner.deactivate" %}{% else %}{% tr "owner.request_reactivation" %}{% endif %}</button>
         </form>
         {% endif %}
       </div>

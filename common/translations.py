@@ -6,6 +6,16 @@ SMS_TRANSLATIONS: SMS/OTP templates — strict ASCII, straight apostrophes, <= 1
 """
 UI_TRANSLATIONS = {
     "en": {
+        "owner.facility_invalid": "Check facility details and region.",
+        "owner.facility_duplicate": "You have already submitted a facility with these details.",
+        "owner.facility_submitted": "Facility submitted for administrator approval.",
+        "owner.add_facility": "+ Add facility",
+        "owner.facility_list": "My facilities",
+        "owner.current_facility": "Selected facility",
+        "owner.select_facility": "Manage",
+        "owner.request_reactivation": "Request reactivation",
+        "owner.submitted_by": "Submitted by",
+        "owner.facility_suspended": "Suspended",
         "landing.owner_title": "I am a facility owner",
         "landing.owner_desc": "Register your facility and prepare your team.",
         "landing.owner_cta": "Open owner portal",
@@ -472,6 +482,16 @@ UI_TRANSLATIONS = {
         "staff.home.examples_or": "or",
     },
     "fr": {
+        "owner.facility_invalid": "Vérifiez les coordonnées et la région de l’établissement.",
+        "owner.facility_duplicate": "Vous avez déjà soumis un établissement avec ces coordonnées.",
+        "owner.facility_submitted": "Établissement soumis à l’approbation de l’administrateur.",
+        "owner.add_facility": "+ Ajouter un établissement",
+        "owner.facility_list": "Mes établissements",
+        "owner.current_facility": "Établissement sélectionné",
+        "owner.select_facility": "Gérer",
+        "owner.request_reactivation": "Demander la réactivation",
+        "owner.submitted_by": "Soumis par",
+        "owner.facility_suspended": "Suspendu",
         "landing.owner_title": "Je suis propriétaire d’un établissement",
         "landing.owner_desc": "Enregistrez votre établissement et préparez votre équipe.",
         "landing.owner_cta": "Ouvrir le portail propriétaire",

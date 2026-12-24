@@ -2,7 +2,7 @@ import re
 from common.i18n import t
 from django.contrib.auth import get_user_model, authenticate, login
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, PermissionDenied
 from django.conf import settings
 from django.contrib import messages
 from common.permissions import test_mode
@@ -10,9 +10,10 @@ from audit.utils import audit
 from audit.models import AuditLog
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import render, redirect
-from django.utils import timezone
-from facilities.models import Facility
+from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
+from uuid import uuid4
+from facilities.models import Facility, Region
 from accounts.models import Staff, UserProfile
 
 User = get_user_model()
@@ -22,6 +23,36 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 def _gen_code(name, attempt=0):
     base = re.sub(r"[^A-Z0-9]", "-", name.upper())[:12].strip("-") or "FAC"
     return base if attempt == 0 else f"{base}-{attempt + 1}"
+
+
+def _facility_fields(data):
+    fields = {}
+    errors = []
+    for name, limit in (("name", 200), ("phone", 40), ("quartier", 120),
+                        ("city", 120), ("region", 2), ("landmark", 200)):
+        form_name = "facility_" + name if name in ("name", "phone") else name
+        fields[name] = data.get(form_name, "").strip()
+        if len(fields[name]) > limit:
+            errors.append(t("owner.facility_invalid"))
+    if not fields["name"]:
+        errors.append(t("err.facility_name"))
+    if fields["region"] and fields["region"] not in Region.values:
+        errors.append(t("owner.facility_invalid"))
+    return fields, errors
+
+
+def _new_facility(fields, *, is_test, additional_owner=None):
+    # Random suffix avoids collision on simultaneous independent submissions.
+    code = f"{_gen_code(fields['name'])}-{uuid4().hex[:7].upper()}"
+    return Facility.objects.create(
+        **fields, code=code, is_active=False, approved_at=None, approved_by=None,
+        is_test_data=is_test, additional_owner=additional_owner,
+    )
+
+
+def _dashboard_url(facility=None):
+    url = reverse("owner_dashboard")
+    return f"{url}?facility={facility.pk}" if facility else url
 
 
 def owner_register(request):
@@ -36,16 +67,12 @@ def owner_register(request):
         email = d.get("email", "").strip().lower()
         phone = d.get("phone", "").strip()
         password = d.get("password", "")
-        facility_name = d.get("facility_name", "").strip()
-        facility_phone = d.get("facility_phone", "").strip() or phone
-        quartier = d.get("quartier", "").strip()
-        quartier = quartier[:64]
-        city = d.get("city", "").strip()
-        city = city[:64]
-        region = d.get("region", "").strip()
-        region = region[:2]
-        landmark = d.get("landmark", "").strip()
-        landmark = landmark[:128]
+        fields, field_errors = _facility_fields(d)
+        errors.extend(field_errors)
+        if not fields["phone"]:
+            fields["phone"] = phone
+            if len(phone) > 40:
+                errors.append(t("owner.facility_invalid"))
 
         if not full_name or len(full_name) > 200:
             errors.append(t("err.full_name"))
@@ -55,8 +82,6 @@ def owner_register(request):
             errors.append(t("err.email_invalid"))
         if len(password) < 8:
             errors.append(t("err.pw_short"))
-        if not facility_name or len(facility_name) > 200:
-            errors.append(t("err.facility_name"))
         if password and len(password) >= 8:
             try:
                 validate_password(password, User(username=email, first_name=full_name[:150], email=email))
@@ -68,7 +93,7 @@ def owner_register(request):
                 errors.append(t("err.email_exists"))
 
         if errors:
-            return render(request, "staff/owner/register.html", {"errors": errors, "data": d})
+            return render(request, "staff/owner/register.html", {"errors": errors, "data": d, "regions": Region.choices})
 
         with transaction.atomic():
             user = User.objects.create_user(
@@ -77,29 +102,10 @@ def owner_register(request):
                 password=password,
                 first_name=full_name[:150],
             )
-            code = None
-            for i in range(5):
-                candidate = _gen_code(facility_name, i)
-                if not Facility.objects.filter(code=candidate).exists():
-                    code = candidate
-                    break
-            if code is None:
-                code = f"FAC-{int(timezone.now().timestamp())}"
-
             is_test = settings.CARNET_ENV == "staging"
             if is_test:
                 UserProfile.objects.create(user=user, test_mode=True)
-            facility = Facility.objects.create(
-                name=facility_name,
-                code=code,
-                phone=facility_phone,
-                quartier=quartier,
-                city=city,
-                region=region,
-                landmark=landmark,
-                is_active=False,
-                is_test_data=is_test,
-            )
+            facility = _new_facility(fields, is_test=is_test)
             Staff.objects.create(
                 user=user,
                 full_name=full_name,
@@ -109,9 +115,10 @@ def owner_register(request):
             )
 
         login(request, user)
+        audit(request, AuditLog.Action.CREATE, description=f"Submitted facility {facility.pk} for approval")
         return redirect("owner_dashboard")
 
-    return render(request, "staff/owner/register.html", {"data": {}})
+    return render(request, "staff/owner/register.html", {"data": {}, "regions": Region.choices})
 
 
 def owner_pending(request):
@@ -135,29 +142,82 @@ ROLE_FIELD = Staff._meta.get_field("role")
 ROLE_CHOICES = [(key, label) for key, label in Staff.Role.choices if key in ("doctor", "nurse")]
 
 
+def _managed_facilities(profile):
+    """Only active/approved or not-yet-approved facilities for this manager/owner."""
+    if not profile:
+        return Facility.objects.none()
+    owned = Q(pk=profile.facility_id)
+    if profile.role == "owner":
+        owned |= Q(additional_owner_id=profile.user_id)
+    allowed = Q(is_active=True, approved_at__isnull=False)
+    if profile.role == "owner":
+        allowed |= Q(is_active=False, approved_at__isnull=True)
+    return Facility.objects.filter(owned, allowed, is_test_data=profile.is_test_data)
+
+
 def _management_membership(user):
     if not user.is_authenticated or not user.is_active:
         return None
-    # Pending facilities may be onboarded by their owner only. A suspended
-    # facility (previously approved) and any pending personnel are locked out.
-    return Staff.objects.filter(
+    profile = Staff.objects.filter(
         user=user, approval_pending=False, is_test_data=test_mode(user),
-        facility__is_test_data=test_mode(user),
-    ).filter(
-        Q(role__in=["owner", "manager"], facility__is_active=True, facility__approved_at__isnull=False)
-        | Q(role="owner", facility__is_active=False, facility__approved_at__isnull=True)
+        facility__is_test_data=test_mode(user), role__in=["owner", "manager"],
     ).select_related("facility").first()
+    return profile if _managed_facilities(profile).exists() else None
 
 
 def _get_owner(request):
     return _management_membership(request.user)
 
 
+def _select_facility(request, owner):
+    facilities = _managed_facilities(owner)
+    selected = request.GET.get("facility")
+    if selected:
+        if not selected.isascii() or not selected.isdecimal() or len(selected) > 10:
+            raise PermissionDenied
+        return get_object_or_404(facilities, pk=int(selected))
+    # Preserve legacy links for the primary facility.
+    return facilities.filter(pk=owner.facility_id).first() or facilities.first()
+
+
+def owner_facility_new(request):
+    owner = _get_owner(request)
+    if not owner or owner.role != "owner":
+        raise PermissionDenied
+    if request.method == "POST":
+        fields, errors = _facility_fields(request.POST)
+        if not errors:
+            # Do not accept a requested owner, approval state or test mode from POST.
+            with transaction.atomic():
+                # Serialize additions by one owner to avoid a double-submit creating
+                # duplicate applications, including when the first is still pending.
+                User.objects.select_for_update().get(pk=request.user.pk)
+                duplicates = Facility.objects.filter(
+                    Q(pk=owner.facility_id) | Q(additional_owner=request.user),
+                    is_test_data=owner.is_test_data,
+                    name__iexact=fields["name"], city__iexact=fields["city"],
+                    quartier__iexact=fields["quartier"], region=fields["region"],
+                    landmark__iexact=fields["landmark"],
+                )
+                if duplicates.exists():
+                    errors.append(t("owner.facility_duplicate"))
+                else:
+                    facility = _new_facility(fields, is_test=owner.is_test_data, additional_owner=request.user)
+                    audit(request, AuditLog.Action.CREATE, description=f"Submitted facility {facility.pk} for approval")
+            if not errors:
+                messages.success(request, t("owner.facility_submitted"))
+                return redirect(_dashboard_url(facility))
+        return render(request, "staff/owner/register.html", {
+            "additional": True, "data": request.POST, "errors": errors, "regions": Region.choices,
+        })
+    return render(request, "staff/owner/register.html", {"additional": True, "data": {}, "regions": Region.choices})
+
+
 def owner_dashboard(request):
     owner = _get_owner(request)
     if not owner:
         return redirect("owner_login")
-    facility = owner.facility
+    facility = _select_facility(request, owner)
     members = (
         Staff.objects.filter(facility=facility, role__in=["nurse", "doctor", "manager", "advisor"])
         .select_related("user")
@@ -168,8 +228,8 @@ def owner_dashboard(request):
         request,
         "staff/owner/dashboard.html",
         {"facility": facility, "members": members, "is_approved": facility.is_active and facility.approved_at,
-         "owner": owner, "pending_count": sum(m.approval_pending for m in members),
-         "active_count": sum(m.user.is_active and not m.approval_pending for m in members)},
+         "owner": owner, "facilities": _managed_facilities(owner), "pending_count": sum(m.approval_pending for m in members),
+         "active_count": sum(bool(facility.is_active and facility.approved_at and m.user.is_active and not m.approval_pending) for m in members)},
     )
 
 
@@ -177,7 +237,7 @@ def owner_personnel_new(request):
     owner = _get_owner(request)
     if not owner:
         return redirect("owner_login")
-    facility = owner.facility
+    facility = _select_facility(request, owner)
 
     if request.method == "POST":
         d = request.POST
@@ -238,7 +298,7 @@ def owner_personnel_new(request):
             audit(request, AuditLog.Action.CREATE, description=f"Submitted personnel {user.pk} for approval")
 
         messages.success(request, t("owner.staff_submitted"))
-        return redirect("owner_dashboard")
+        return redirect(_dashboard_url(facility if facility.pk != owner.facility_id else None))
 
     return render(
         request,
@@ -252,7 +312,7 @@ def _owner_target(request, staff_id):
     if not owner:
         return None, None
     target = (
-        Staff.objects.filter(pk=staff_id, facility=owner.facility, role__in=["nurse","doctor"], user__is_superuser=False, user__is_staff=False)
+        Staff.objects.filter(pk=staff_id, facility__in=_managed_facilities(owner), role__in=["nurse","doctor"], user__is_superuser=False, user__is_staff=False)
         .select_related("user", "facility")
         .first()
     )
@@ -263,10 +323,23 @@ def owner_personnel_toggle(request, staff_id):
     owner, target = _owner_target(request, staff_id)
     if not owner or not target:
         return redirect("owner_dashboard")
-    if request.method == "POST" and not target.approval_pending and owner.facility.is_active and owner.facility.approved_at:
-        target.user.is_active = not target.user.is_active
-        target.user.save(update_fields=["is_active"])
-    return redirect("owner_dashboard")
+    if request.method == "POST":
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=target.user_id)
+            target = Staff.objects.select_for_update().filter(pk=target.pk, facility__in=_managed_facilities(owner), role__in=["nurse", "doctor"], user__is_staff=False, user__is_superuser=False).first()
+            if not target:
+                raise PermissionDenied
+            if not target.approval_pending and target.facility.is_active and target.facility.approved_at:
+                if user.is_active:
+                    user.is_active = False
+                    audit(request, AuditLog.Action.UPDATE, description=f"Deactivated personnel {user.pk}")
+                else:
+                    target.approval_pending = True
+                    target.save(update_fields=["approval_pending"])
+                    audit(request, AuditLog.Action.UPDATE, description=f"Submitted personnel reactivation {user.pk} for approval")
+                    messages.success(request, t("owner.staff_submitted"))
+                user.save(update_fields=["is_active"])
+    return redirect(_dashboard_url(target.facility))
 
 
 def owner_personnel_delete(request, staff_id):
@@ -277,7 +350,7 @@ def owner_personnel_delete(request, staff_id):
         user = target.user
         user.is_active = False
         user.save(update_fields=["is_active"])
-    return redirect("owner_dashboard")
+    return redirect(_dashboard_url(target.facility))
 
 
 def owner_personnel_edit(request, staff_id):
@@ -319,7 +392,7 @@ def owner_personnel_edit(request, staff_id):
 
         if errors:
             return render(request, "staff/owner/personnel_edit.html", {
-                "facility": owner.facility,
+                "facility": target.facility,
                 "target": target,
                 "roles": ROLE_CHOICES,
                 "is_owner_row": is_owner_row,
@@ -347,10 +420,10 @@ def owner_personnel_edit(request, staff_id):
                 target.role = role
             target.save()
 
-        return redirect("owner_dashboard")
+        return redirect(_dashboard_url(target.facility))
 
     return render(request, "staff/owner/personnel_edit.html", {
-        "facility": owner.facility,
+        "facility": target.facility,
         "target": target,
         "roles": ROLE_CHOICES,
         "is_owner_row": is_owner_row,

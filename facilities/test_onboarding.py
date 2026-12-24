@@ -155,3 +155,94 @@ class OnboardingTests(TestCase):
         response = self.client.get("/home/?consent=pending")
         self.assertEqual(response.context["result_count"], 12)
         self.assertNotContains(response, "OtherFacility")
+
+    def test_owner_can_add_facility_and_staff_before_either_is_approved(self):
+        owner = self.register_owner()
+        response = self.client.get(reverse("owner_dashboard"))
+        self.assertContains(response, "Add facility")
+        self.assertContains(response, "Add personnel")
+        response = self.client.get(reverse("owner_facility_new"))
+        self.assertNotContains(response, 'name="password"')
+        payload = {"facility_name": "Fictional Clinic Two", "city": "Douala",
+                   "region": "LT", "is_active": "true", "approved_by": str(owner.user_id)}
+        response = self.client.post(reverse("owner_facility_new"), payload)
+        second = Facility.objects.get(name="Fictional Clinic Two")
+        url = reverse("owner_dashboard") + f"?facility={second.pk}"
+        self.assertRedirects(response, url)
+        self.assertEqual(second.additional_owner, owner.user)
+        self.assertTrue(second.is_test_data)
+        self.assertFalse(second.is_active)
+        self.assertIsNone(second.approved_at)
+        self.assertIsNone(second.approved_by)
+        self.assertContains(self.client.get(url), "Fictional QA Clinic")
+        # A repeated registration request is not a second facility.
+        self.assertContains(self.client.post(reverse("owner_facility_new"), payload),
+                            "already submitted")
+        self.assertEqual(Facility.objects.filter(name="Fictional Clinic Two").count(), 1)
+        staff_url = reverse("owner_personnel_new") + f"?facility={second.pk}"
+        self.assertContains(self.client.get(staff_url), second.name)
+        response = self.client.post(staff_url, {
+            "full_name": "Second Clinic Doctor", "email": "second@example.invalid",
+            "password": self.password, "role": "doctor", "is_active": "true",
+            "approval_pending": "false",
+        })
+        self.assertRedirects(response, url)
+        staff = Staff.objects.get(user__username="second@example.invalid")
+        self.assertEqual(staff.facility, second)
+        self.assertTrue(staff.approval_pending)
+        self.assertFalse(staff.user.is_active)
+        self.assertNotContains(self.client.get(reverse("owner_dashboard")), "Second Clinic Doctor")
+        self.assertContains(self.client.get(url), "Second Clinic Doctor")
+        self.client.post(reverse("owner_personnel_toggle", args=[staff.pk]))
+        staff.refresh_from_db()
+        self.assertTrue(staff.approval_pending)
+        self.assertFalse(staff.user.is_active)
+
+        self.client.force_login(self.user_model.objects.create_superuser("admin-second", password=self.password))
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]))
+        staff.refresh_from_db()
+        self.assertTrue(staff.approval_pending)
+        self.client.post(reverse("admin_portal:facility_approve", args=[second.pk]))
+        staff.refresh_from_db()
+        owner.facility.refresh_from_db()
+        self.assertFalse(owner.facility.is_active)
+        self.assertTrue(staff.approval_pending)
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]))
+        staff.refresh_from_db()
+        self.assertFalse(staff.approval_pending)
+        self.assertTrue(staff.user.is_active)
+
+        # The owner can suspend, but reactivation is a new approval request.
+        self.client.force_login(owner.user)
+        self.client.post(reverse("owner_personnel_toggle", args=[staff.pk]))
+        staff.refresh_from_db()
+        self.assertFalse(staff.user.is_active)
+        self.client.post(reverse("owner_personnel_toggle", args=[staff.pk]))
+        staff.refresh_from_db()
+        self.assertFalse(staff.user.is_active)
+        self.assertTrue(staff.approval_pending)
+
+    def test_unrelated_facility_and_manager_cannot_use_add_facility_permissions(self):
+        self.register_owner()
+        outside = Facility.objects.create(name="Unrelated", code="OUTSIDE", is_active=True,
+                                          approved_at=timezone.now(), is_test_data=True)
+        self.assertEqual(self.client.get(reverse("owner_dashboard") + f"?facility={outside.pk}").status_code, 404)
+        url = reverse("owner_personnel_new") + f"?facility={outside.pk}"
+        response = self.client.post(url, {"full_name":"Unauthorized", "email":"unauth@example.invalid",
+                                          "password":self.password, "role":"doctor"})
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.user_model.objects.filter(username="unauth@example.invalid").exists())
+        manager = self.user_model.objects.create_user("manager-new", password=self.password)
+        UserProfile.objects.create(user=manager, test_mode=True)
+        Staff.objects.create(user=manager, facility=outside, role="manager", is_test_data=True)
+        self.client.force_login(manager)
+        self.assertNotContains(self.client.get(reverse("owner_dashboard")), "Add facility")
+        self.assertEqual(self.client.post(reverse("owner_facility_new"),
+            {"facility_name":"Manager facility"}).status_code, 403)
+
+    def test_suspended_additional_facility_cannot_be_managed(self):
+        owner = self.register_owner()
+        other = Facility.objects.create(name="Suspended", code="SUSPENDED", is_test_data=True,
+                                        additional_owner=owner.user, approved_at=timezone.now(), is_active=False)
+        self.assertEqual(self.client.get(reverse("owner_dashboard") + f"?facility={other.pk}").status_code, 404)
+        self.assertEqual(self.client.get(reverse("owner_personnel_new") + f"?facility={other.pk}").status_code, 404)

@@ -3,12 +3,12 @@
 {% block title %}{% tr "owner.personnel_new_title" %} · {{ facility.name }}{% endblock %}
 {% block main_class %}form-main structured-form{% endblock %}
 {% block content %}
-  <a class="back" href="{% url 'owner_dashboard' %}">← {% tr "owner.dashboard_personnel" %}</a>
+  <a class="back" href="{% url 'owner_dashboard' %}?facility={{ facility.id }}">← {% tr "owner.dashboard_personnel" %}</a>
   <h1>{% tr "owner.personnel_new_title" %}</h1>
   <p class="lede">{{ facility.name }} ({{ facility.code }})</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <p class="alert alert-warning">{% tr "owner.staff_help" %}</p>
-  <form method="post" novalidate>
+  <form method="post" action="{% url 'owner_personnel_new' %}?facility={{ facility.id }}" novalidate>
     {% csrf_token %}
     <label>{% tr "owner.full_name" %}<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
     <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>

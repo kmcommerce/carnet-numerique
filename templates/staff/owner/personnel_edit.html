@@ -3,7 +3,7 @@
 {% block title %}{% tr "owner.personnel_edit_title" %} · {{ facility.name }}{% endblock %}
 {% block main_class %}form-main structured-form{% endblock %}
 {% block content %}
-  <a class="back" href="{% url 'owner_dashboard' %}">← {% tr "owner.dashboard_personnel" %}</a>
+  <a class="back" href="{% url 'owner_dashboard' %}?facility={{ facility.id }}">← {% tr "owner.dashboard_personnel" %}</a>
   <h1>{% tr "owner.personnel_edit_title" %}</h1>
   <p class="lede">{{ facility.name }} ({{ facility.code }})</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}

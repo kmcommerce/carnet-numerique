@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 
 from common.phone import normalize_phone
 
@@ -37,6 +38,14 @@ class Facility(models.Model):
     is_test_data = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    # The original facility is linked through Staff; additional facilities use
+    # this separate management relationship, never a clinical staff grant.
+    additional_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="additional_owned_facilities",
+        help_text="Owner account responsible for an additional facility."
+    )
 
     # Approval system (pilot: facilities must be approved by admin before use)
     is_active = models.BooleanField(

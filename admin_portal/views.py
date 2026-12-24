@@ -256,13 +256,15 @@ def facility_list(request):
     region = (request.GET.get("region") or "").strip()
     status_filter = (request.GET.get("status") or "").strip()  # active / inactive / pending
 
-    qs = Facility.objects.all().order_by("name")
+    qs = Facility.objects.select_related("additional_owner", "approved_by").order_by("name")
     if region:
         qs = qs.filter(region=region)
     if status_filter == "active":
         qs = qs.filter(is_active=True)
-    elif status_filter == "inactive" or status_filter == "pending":
-        qs = qs.filter(is_active=False)
+    elif status_filter == "pending":
+        qs = qs.filter(is_active=False, approved_at__isnull=True)
+    elif status_filter == "inactive":
+        qs = qs.filter(is_active=False, approved_at__isnull=False)
 
     # Annotate with counts
     from django.db.models import Count
