@@ -9,6 +9,9 @@ urlpatterns = [
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),
 
+    path("owners/", views.owner_list, name="owner_list"),
+    path("owners/<int:owner_id>/approve/", views.owner_approve, name="owner_approve"),
+
     # Staff management
     path("staff/", views.staff_list, name="staff_list"),
     path("staff/create/", views.staff_create, name="staff_create"),

@@ -1,11 +1,16 @@
 {% extends "portal_base.html" %}
 {% load i18n_extras %}
-{% block title %}{{ facility.name }} · Carnet Numérique{% endblock %}
+{% block title %}{% if facility %}{{ facility.name }}{% else %}{% tr "owner.profile_title" %}{% endif %} · Carnet Numérique{% endblock %}
 {% block portal_nav %}
 <a href="{% url 'language_select' %}?next={{ request.get_full_path|urlencode }}">{% tr "landing.change_language" %}</a>
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">{% tr "nav.logout" %}</button></form>
 {% endblock %}
 {% block content %}
+{% if identity_pending %}
+<section class="dashboard-hero"><div><h1>{{ owner.full_name }}</h1><p>{% tr "owner.profile_pending" %}</p></div></section>
+{% elif not facility %}
+<section class="dashboard-hero"><div><h1>{{ owner.full_name }}</h1><p>{% tr "owner.no_facility" %}</p></div><a class="btn hero-action" href="{% url 'owner_facility_new' %}">{% tr "owner.add_facility" %}</a></section>
+{% else %}
 <section class="dashboard-hero">
   <div><p class="hero-context">{{ owner.full_name }} · {% tr_choice "staff_role" owner.role owner.get_role_display %}</p>
   <h1>{{ facility.name }}</h1>
@@ -65,4 +70,5 @@
   </ul>
   {% else %}<p class="muted">{% tr "owner.dashboard_empty" %}</p>{% endif %}
 </section>
+{% endif %}
 {% endblock %}

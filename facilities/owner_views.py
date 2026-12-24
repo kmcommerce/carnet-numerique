@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from django.conf import settings
 from django.contrib import messages
 from common.permissions import test_mode
+from common.phone import normalize_phone
 from audit.utils import audit
 from audit.models import AuditLog
 from django.db import transaction
@@ -14,7 +15,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from uuid import uuid4
 from facilities.models import Facility, Region
-from accounts.models import Staff, UserProfile
+from accounts.models import Staff, UserProfile, OwnerProfile
 
 User = get_user_model()
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -29,7 +30,7 @@ def _facility_fields(data):
     fields = {}
     errors = []
     for name, limit in (("name", 200), ("phone", 40), ("quartier", 120),
-                        ("city", 120), ("region", 2), ("landmark", 200)):
+                        ("city", 120), ("region", 2), ("landmark", 200), ("authorization_reference", 120), ("authorization_authority", 200)):
         form_name = "facility_" + name if name in ("name", "phone") else name
         fields[name] = data.get(form_name, "").strip()
         if len(fields[name]) > limit:
@@ -38,6 +39,8 @@ def _facility_fields(data):
         errors.append(t("err.facility_name"))
     if fields["region"] and fields["region"] not in Region.values:
         errors.append(t("owner.facility_invalid"))
+    if not fields["authorization_reference"] or not fields["authorization_authority"]:
+        errors.append(t("owner.authorization_required"))
     return fields, errors
 
 
@@ -67,12 +70,9 @@ def owner_register(request):
         email = d.get("email", "").strip().lower()
         phone = d.get("phone", "").strip()
         password = d.get("password", "")
-        fields, field_errors = _facility_fields(d)
-        errors.extend(field_errors)
-        if not fields["phone"]:
-            fields["phone"] = phone
-            if len(phone) > 40:
-                errors.append(t("owner.facility_invalid"))
+        city = d.get("city", "").strip()
+        if not phone or len(phone) > 40 or not city or len(city) > 120:
+            errors.append(t("owner.contact_required"))
 
         if not full_name or len(full_name) > 200:
             errors.append(t("err.full_name"))
@@ -105,17 +105,11 @@ def owner_register(request):
             is_test = settings.CARNET_ENV == "staging"
             if is_test:
                 UserProfile.objects.create(user=user, test_mode=True)
-            facility = _new_facility(fields, is_test=is_test)
-            Staff.objects.create(
-                user=user,
-                full_name=full_name,
-                facility=facility,
-                role="owner",
-                is_test_data=is_test,
-            )
+            OwnerProfile.objects.create(user=user, full_name=full_name, phone=normalize_phone(phone),
+                                        city=city, is_test_data=is_test)
 
         login(request, user)
-        audit(request, AuditLog.Action.CREATE, description=f"Submitted facility {facility.pk} for approval")
+        audit(request, AuditLog.Action.CREATE, description="Submitted owner identity for approval")
         return redirect("owner_dashboard")
 
     return render(request, "staff/owner/register.html", {"data": {}, "regions": Region.choices})
@@ -144,7 +138,7 @@ ROLE_CHOICES = [(key, label) for key, label in Staff.Role.choices if key in ("do
 
 def _managed_facilities(profile):
     """Only active/approved or not-yet-approved facilities for this manager/owner."""
-    if not profile:
+    if not profile or (isinstance(profile, OwnerProfile) and not profile.approved_at):
         return Facility.objects.none()
     owned = Q(pk=profile.facility_id)
     if profile.role == "owner":
@@ -158,11 +152,15 @@ def _managed_facilities(profile):
 def _management_membership(user):
     if not user.is_authenticated or not user.is_active:
         return None
+    profile = OwnerProfile.objects.filter(user=user, is_test_data=test_mode(user)).first()
+    if profile:
+        return profile
     profile = Staff.objects.filter(
         user=user, approval_pending=False, is_test_data=test_mode(user),
-        facility__is_test_data=test_mode(user), role__in=["owner", "manager"],
+        facility__is_test_data=test_mode(user), role="manager",
     ).select_related("facility").first()
     return profile if _managed_facilities(profile).exists() else None
+
 
 
 def _get_owner(request):
@@ -182,7 +180,7 @@ def _select_facility(request, owner):
 
 def owner_facility_new(request):
     owner = _get_owner(request)
-    if not owner or owner.role != "owner":
+    if not isinstance(owner, OwnerProfile) or not owner.approved_at:
         raise PermissionDenied
     if request.method == "POST":
         fields, errors = _facility_fields(request.POST)
@@ -217,7 +215,11 @@ def owner_dashboard(request):
     owner = _get_owner(request)
     if not owner:
         return redirect("owner_login")
+    if isinstance(owner, OwnerProfile) and not owner.approved_at:
+        return render(request, "staff/owner/dashboard.html", {"owner": owner, "identity_pending": True})
     facility = _select_facility(request, owner)
+    if not facility:
+        return render(request, "staff/owner/dashboard.html", {"owner": owner, "facilities": []})
     members = (
         Staff.objects.filter(facility=facility, role__in=["nurse", "doctor", "manager", "advisor"])
         .select_related("user")
@@ -238,6 +240,8 @@ def owner_personnel_new(request):
     if not owner:
         return redirect("owner_login")
     facility = _select_facility(request, owner)
+    if not facility:
+        raise PermissionDenied
 
     if request.method == "POST":
         d = request.POST
@@ -253,6 +257,10 @@ def owner_personnel_new(request):
             errors.append(t("err.email_required"))
         elif not EMAIL_RE.match(email) or len(email) > 150:
             errors.append(t("err.email_invalid"))
+        credential_number = d.get("credential_number", "").strip()
+        credential_authority = d.get("credential_authority", "").strip()
+        if not credential_number or len(credential_number) > 120 or not credential_authority or len(credential_authority) > 200:
+            errors.append(t("owner.credential_required"))
         if role not in ("nurse", "doctor"):
             errors.append(t("err.role_invalid"))
         if len(password) < 8:
@@ -293,7 +301,8 @@ def owner_personnel_new(request):
                 facility=facility,
                 role=role,
                 is_test_data=facility.is_test_data,
-                approval_pending=True,
+                approval_pending=True, credential_review_required=True,
+                credential_number=credential_number, credential_authority=credential_authority,
             )
             audit(request, AuditLog.Action.CREATE, description=f"Submitted personnel {user.pk} for approval")
 
@@ -335,7 +344,10 @@ def owner_personnel_toggle(request, staff_id):
                     audit(request, AuditLog.Action.UPDATE, description=f"Deactivated personnel {user.pk}")
                 else:
                     target.approval_pending = True
-                    target.save(update_fields=["approval_pending"])
+                    target.credential_verified_at = None
+                    target.credential_verified_by = None
+                    target.credential_verification_reference = ""
+                    target.save(update_fields=["approval_pending", "credential_verified_at", "credential_verified_by", "credential_verification_reference"])
                     audit(request, AuditLog.Action.UPDATE, description=f"Submitted personnel reactivation {user.pk} for approval")
                     messages.success(request, t("owner.staff_submitted"))
                 user.save(update_fields=["is_active"])
@@ -367,6 +379,10 @@ def owner_personnel_edit(request, staff_id):
         email = d.get("email", "").strip().lower()
         role = target.role if is_owner_row else d.get("role", "").strip()
         password = d.get("password", "")
+        credential_number = d.get("credential_number", "").strip()
+        credential_authority = d.get("credential_authority", "").strip()
+        if not credential_number or len(credential_number) > 120 or not credential_authority or len(credential_authority) > 200:
+            errors.append(t("owner.credential_required"))
 
         if not full_name or len(full_name) > 200:
             errors.append(t("err.full_name"))
@@ -376,13 +392,8 @@ def owner_personnel_edit(request, staff_id):
             errors.append(t("err.email_invalid"))
         if not is_owner_row and role not in ("nurse", "doctor"):
             errors.append(t("err.role_invalid"))
-        if password and len(password) < 8:
-            errors.append(t("err.pw_short"))
-        if password and len(password) >= 8:
-            try:
-                validate_password(password, User(username=email, first_name=full_name[:150], email=email))
-            except ValidationError as exc:
-                errors.extend(exc.messages)
+        if password:
+            errors.append(t("owner.password_admin_only"))
         if email and EMAIL_RE.match(email):
             clash = User.objects.filter(
                 Q(email__iexact=email) | Q(username__iexact=email)
@@ -404,21 +415,29 @@ def owner_personnel_edit(request, staff_id):
             role = role[:ROLE_FIELD.max_length]
 
         with transaction.atomic():
-            u = target.user
-            if (target.full_name != full_name or target.role != role or u.email != email):
+            u = User.objects.select_for_update().get(pk=target.user_id)
+            target = Staff.objects.select_for_update().get(pk=target.pk)
+            if (target.full_name != full_name or target.role != role or u.email != email or
+                target.credential_number != credential_number or target.credential_authority != credential_authority or password):
+                target.credential_review_required = True
+                target.credential_verified_at = None
+                target.credential_verified_by = None
+                target.credential_verification_reference = ""
+
                 target.approval_pending = True
                 u.is_active = False
             u.email = email
             u.username = email
             u.first_name = full_name[:150]
-            if password:
-                u.set_password(password)
             u.save()
 
             target.full_name = full_name
+            target.credential_number = credential_number
+            target.credential_authority = credential_authority
             if not is_owner_row:
                 target.role = role
             target.save()
+            audit(request, AuditLog.Action.UPDATE, description=f"Updated personnel submission {u.pk}")
 
         return redirect(_dashboard_url(target.facility))
 

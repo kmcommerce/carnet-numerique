@@ -3,7 +3,8 @@ from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from django.urls import reverse
 
-from accounts.models import Staff, UserProfile
+from accounts.models import Staff, UserProfile, OwnerProfile
+from types import SimpleNamespace
 from facilities.models import Facility
 from patients.models import Patient, PatientAccess
 
@@ -16,25 +17,52 @@ class OnboardingTests(TestCase):
         self.user_model = get_user_model()
         self.client.cookies["django_language"] = "en"
 
+    review = {"verified": "yes", "verification_reference": "QA-REVIEW-01"}
+
     def register_owner(self):
         with override_settings(CARNET_ENV="staging"):
             response = self.client.post(reverse("staff_owner"), {
                 "full_name": "QA Facility Owner", "email": "owner@example.invalid",
-                "password": self.password, "facility_name": "Fictional QA Clinic",
-                "city": "Yaoundé", "region": "CE",
+                "password": self.password, "phone": "677123456", "city": "Yaoundé",
+                "facility_name": "Ignored forged facility",
             })
         self.assertRedirects(response, reverse("owner_dashboard"))
-        owner = Staff.objects.get(user__username="owner@example.invalid")
-        self.assertTrue(owner.facility.is_test_data)
+        owner = OwnerProfile.objects.get(user__username="owner@example.invalid")
+        self.assertFalse(Facility.objects.exists())
+        self.assertIsNone(owner.approved_at)
         self.assertTrue(owner.user.user_profile.test_mode)
-        return owner
+        self.assertEqual(self.client.post(reverse("owner_facility_new"), {}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("owner_personnel_new"), {}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("admin_portal:owner_approve", args=[owner.pk]), self.review).status_code, 403)
+        self.client.logout()
+        self.client.cookies["django_language"] = "en"
+        self.client.post(reverse("owner_login"), {"email": owner.user.email, "password": self.password})
+        self.assertContains(self.client.get(reverse("owner_dashboard")), "awaiting administrator approval")
+        admin = self.user_model.objects.create_superuser("owner-review-admin", password=self.password)
+        self.client.force_login(admin)
+        self.client.post(reverse("admin_portal:owner_approve", args=[owner.pk]))
+        owner.refresh_from_db()
+        self.assertIsNone(owner.approved_at)
+        self.client.post(reverse("admin_portal:owner_approve", args=[owner.pk]), self.review)
+        owner.refresh_from_db()
+        self.assertIsNotNone(owner.approved_at)
+        self.client.force_login(owner.user)
+        self.assertContains(self.client.get(reverse("owner_dashboard")), "Register your first facility")
+        self.client.post(reverse("owner_facility_new"), {
+            "facility_name": "Fictional QA Clinic", "city": "Yaoundé", "region": "CE",
+            "authorization_reference": "QA-LICENSE-1", "authorization_authority": "QA AUTHORITY",
+        })
+        facility = Facility.objects.get(name="Fictional QA Clinic")
+        self.assertTrue(facility.is_test_data)
+        self.assertFalse(facility.is_active)
+        return SimpleNamespace(user=owner.user, user_id=owner.user_id, facility=facility, facility_id=facility.pk)
 
     def add_staff(self):
         response = self.client.post(reverse("owner_personnel_new"), {
             "full_name": "QA Clinical Nurse", "email": "nurse@example.invalid",
-            "password": self.password, "role": "nurse",
+            "password": self.password, "role": "nurse", "credential_number": "QA-N-1", "credential_authority": "QA BOARD",
         })
-        self.assertRedirects(response, reverse("owner_dashboard"))
+        self.assertRedirects(response, reverse("owner_dashboard") + f"?facility={Facility.objects.get(name='Fictional QA Clinic').pk}")
         return Staff.objects.get(user__username="nurse@example.invalid")
 
     def test_language_gate_and_three_direct_routes(self):
@@ -73,7 +101,7 @@ class OnboardingTests(TestCase):
         self.client.post(reverse("owner_personnel_toggle", args=[staff.pk]))
         staff.user.refresh_from_db()
         self.assertFalse(staff.user.is_active)
-        self.assertEqual(self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review).status_code, 403)
 
     def test_facility_and_individual_approval_required(self):
         owner = self.register_owner()
@@ -83,18 +111,23 @@ class OnboardingTests(TestCase):
         admin = self.user_model.objects.create_superuser("platform-qa", password=self.password)
         self.client.force_login(admin)
         self.assertContains(self.client.get(reverse("admin_portal:staff_list")), staff.user.username)
-        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]))
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
         staff.refresh_from_db()
         self.assertTrue(staff.approval_pending)
         self.assertFalse(staff.user.is_active)
-        self.client.post(reverse("admin_portal:facility_approve", args=[owner.facility_id]))
+        self.client.post(reverse("admin_portal:facility_approve", args=[owner.facility_id]), self.review)
         staff.refresh_from_db()
         self.assertTrue(staff.approval_pending)
         self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]))
+        staff.refresh_from_db()
+        self.assertTrue(staff.approval_pending)
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
         staff.refresh_from_db()
         self.assertFalse(staff.approval_pending)
         self.assertTrue(staff.user.is_active)
         self.assertFalse(staff.user.is_staff)
+        self.assertIsNotNone(staff.credential_verified_at)
+        self.assertEqual(staff.credential_verified_by, admin)
         self.client.logout()
         self.client.cookies["django_language"] = "en"
         response = self.client.post(reverse("staff_personnel"), {
@@ -164,7 +197,7 @@ class OnboardingTests(TestCase):
         response = self.client.get(reverse("owner_facility_new"))
         self.assertNotContains(response, 'name="password"')
         payload = {"facility_name": "Fictional Clinic Two", "city": "Douala",
-                   "region": "LT", "is_active": "true", "approved_by": str(owner.user_id)}
+                   "region": "LT", "authorization_reference": "QA-LICENSE-2", "authorization_authority": "QA AUTHORITY", "is_active": "true", "approved_by": str(owner.user_id)}
         response = self.client.post(reverse("owner_facility_new"), payload)
         second = Facility.objects.get(name="Fictional Clinic Two")
         url = reverse("owner_dashboard") + f"?facility={second.pk}"
@@ -183,7 +216,7 @@ class OnboardingTests(TestCase):
         self.assertContains(self.client.get(staff_url), second.name)
         response = self.client.post(staff_url, {
             "full_name": "Second Clinic Doctor", "email": "second@example.invalid",
-            "password": self.password, "role": "doctor", "is_active": "true",
+            "password": self.password, "role": "doctor", "credential_number": "QA-D-2", "credential_authority": "QA BOARD", "is_active": "true",
             "approval_pending": "false",
         })
         self.assertRedirects(response, url)
@@ -191,7 +224,7 @@ class OnboardingTests(TestCase):
         self.assertEqual(staff.facility, second)
         self.assertTrue(staff.approval_pending)
         self.assertFalse(staff.user.is_active)
-        self.assertNotContains(self.client.get(reverse("owner_dashboard")), "Second Clinic Doctor")
+        self.assertNotContains(self.client.get(reverse("owner_dashboard") + f"?facility={owner.facility_id}"), "Second Clinic Doctor")
         self.assertContains(self.client.get(url), "Second Clinic Doctor")
         self.client.post(reverse("owner_personnel_toggle", args=[staff.pk]))
         staff.refresh_from_db()
@@ -199,15 +232,15 @@ class OnboardingTests(TestCase):
         self.assertFalse(staff.user.is_active)
 
         self.client.force_login(self.user_model.objects.create_superuser("admin-second", password=self.password))
-        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]))
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
         staff.refresh_from_db()
         self.assertTrue(staff.approval_pending)
-        self.client.post(reverse("admin_portal:facility_approve", args=[second.pk]))
+        self.client.post(reverse("admin_portal:facility_approve", args=[second.pk]), self.review)
         staff.refresh_from_db()
         owner.facility.refresh_from_db()
         self.assertFalse(owner.facility.is_active)
         self.assertTrue(staff.approval_pending)
-        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]))
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
         staff.refresh_from_db()
         self.assertFalse(staff.approval_pending)
         self.assertTrue(staff.user.is_active)
@@ -246,3 +279,66 @@ class OnboardingTests(TestCase):
                                         additional_owner=owner.user, approved_at=timezone.now(), is_active=False)
         self.assertEqual(self.client.get(reverse("owner_dashboard") + f"?facility={other.pk}").status_code, 404)
         self.assertEqual(self.client.get(reverse("owner_personnel_new") + f"?facility={other.pk}").status_code, 404)
+
+    def test_manager_submits_pending_clinician_and_missing_credentials_rejected(self):
+        owner = self.register_owner()
+        facility = owner.facility
+        facility.is_active = True
+        facility.approved_at = timezone.now()
+        facility.save()
+        user = self.user_model.objects.create_user("manager-qa", password=self.password)
+        UserProfile.objects.create(user=user, test_mode=True)
+        Staff.objects.create(user=user, facility=facility, role="manager", is_test_data=True)
+        self.client.force_login(user)
+        data = {"full_name": "QA Doctor", "email": "manager-clinician@example.invalid", "password": self.password, "role": "doctor"}
+        self.assertEqual(self.client.post(reverse("owner_personnel_new"), data).status_code, 200)
+        self.assertFalse(self.user_model.objects.filter(email=data["email"]).exists())
+        self.client.post(reverse("owner_personnel_new"), {**data, "credential_number": "QA-D-1", "credential_authority": "QA BOARD"})
+        staff = Staff.objects.get(user__email=data["email"])
+        self.assertTrue(staff.approval_pending)
+        self.assertFalse(staff.user.is_active)
+        self.assertTrue(staff.credential_review_required)
+        self.assertIsNone(staff.credential_verified_at)
+        self.assertEqual(self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review).status_code, 403)
+
+    def test_admin_create_and_csv_import_do_not_bypass_credential_review(self):
+        from admin_portal.csv_import import create_staff_from_rows
+        facility = Facility.objects.create(name="Admin QA Clinic", code="ADMIN-QA", is_active=True, approved_at=timezone.now())
+        admin = self.user_model.objects.create_superuser("admin-qa", password=self.password)
+        self.client.force_login(admin)
+        response = self.client.post(reverse("admin_portal:staff_create"), {
+            "username": "admin-added-doctor", "first_name": "QA", "last_name": "Doctor",
+            "facility": facility.pk, "role": "doctor", "email": "doctor@example.invalid",
+        })
+        self.assertEqual(response.status_code, 200)
+        staff = Staff.objects.get(user__username="admin-added-doctor")
+        self.assertFalse(staff.user.is_active)
+        self.assertFalse(staff.user.is_staff)
+        self.assertTrue(staff.approval_pending)
+        self.client.post(reverse("admin_portal:staff_activate", args=[staff.user_id]), self.review)
+        staff.refresh_from_db()
+        self.assertTrue(staff.approval_pending)
+        created, skipped = create_staff_from_rows([{
+            "username": "csv-nurse", "first_name": "QA", "last_name": "Nurse",
+            "facility_code": facility.code, "role": "nurse",
+        }])
+        self.assertEqual(len(created), 1)
+        self.assertFalse(skipped)
+        imported = Staff.objects.get(user__username="csv-nurse")
+        self.assertTrue(imported.credential_review_required)
+        self.assertFalse(imported.user.is_active)
+        self.assertFalse(imported.user.is_staff)
+
+    def test_credential_gate_remains_when_pending_flag_is_tampered(self):
+        owner = self.register_owner()
+        staff = self.add_staff()
+        owner.facility.is_active = True
+        owner.facility.approved_at = timezone.now()
+        owner.facility.save()
+        staff.approval_pending = False
+        staff.save(update_fields=["approval_pending"])
+        staff.user.is_active = True
+        staff.user.save(update_fields=["is_active"])
+        self.client.force_login(staff.user)
+        self.assertEqual(self.client.get("/home/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/patients/").status_code, 403)

@@ -83,7 +83,7 @@ def personnel_login(request):
                     errors.append(t("owner.login_error"))
                 else:
                     staff = Staff.objects.filter(user=auth_user, facility=facility).first()
-                    if staff is None or staff.approval_pending or staff.is_test_data != test_mode(auth_user) or facility.is_test_data != test_mode(auth_user):
+                    if staff is None or staff.approval_pending or (staff.credential_review_required and (not staff.credential_verified_at or not staff.credential_verified_by_id)) or staff.is_test_data != test_mode(auth_user) or facility.is_test_data != test_mode(auth_user):
                         errors.append(t("staff.login_wrong_facility"))
                     else:
                         auth_login(request, auth_user)

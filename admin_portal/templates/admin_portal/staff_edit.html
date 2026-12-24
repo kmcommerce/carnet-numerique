@@ -42,6 +42,10 @@
         </div>
     </div>
 
+    {% if staff %}
+    <label>Professional registration / license number<input name="credential_number" maxlength="120" value="{{ staff.credential_number }}"></label>
+    <label>Issuing professional authority<input name="credential_authority" maxlength="200" value="{{ staff.credential_authority }}"></label>
+    {% endif %}
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save changes</button>
         <a href="/admin-portal/staff/" class="btn btn-secondary">Cancel</a>

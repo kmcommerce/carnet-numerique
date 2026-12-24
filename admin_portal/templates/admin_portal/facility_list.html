@@ -53,6 +53,7 @@
                     <td>
                         <strong>{{ f.name }}</strong><br>
                         <code class="small">{{ f.code }}</code>
+                        {% if f.authorization_reference %}<br>{{ f.authorization_authority }} · {{ f.authorization_reference }}{% endif %}
                         {% if f.additional_owner %}<br><span class="muted small">{% tr "owner.submitted_by" %}: {{ f.additional_owner.get_full_name|default:f.additional_owner.username }}</span>{% endif %}
                     </td>
                     <td>{{ f.get_region_display|default:"—" }}</td>
@@ -84,6 +85,8 @@
                         {% else %}
                             <form method="post" action="/admin-portal/facilities/{{ f.id }}/approve/" style="display: inline;">
                                 {% csrf_token %}
+                                <label><input type="checkbox" name="verified" value="yes" required> Authorization checked</label>
+                                <input name="verification_reference" placeholder="Review reference" maxlength="200" required>
                                 <button type="submit" class="btn btn-primary btn-sm">Approve</button>
                             </form>
                         {% endif %}

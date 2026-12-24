@@ -74,6 +74,10 @@
                     <td>
                         {% if u.staff_profile %}
                             {{ u.staff_profile.get_role_display }}
+                            {% if u.staff_profile.role == "doctor" or u.staff_profile.role == "nurse" %}
+                            <br>{{ u.staff_profile.credential_authority }} {{ u.staff_profile.credential_number }}
+                            <br>{% if u.staff_profile.credential_verified_at %}Verified {{ u.staff_profile.credential_verified_at|date:"Y-m-d" }}{% else %}Credentials not verified{% endif %}
+                            {% endif %}
                         {% else %}
                             <span class="muted">—</span>
                         {% endif %}
@@ -104,6 +108,10 @@
                         {% else %}
                             <form method="post" action="/admin-portal/staff/{{ u.id }}/activate/" style="display: inline;">
                                 {% csrf_token %}
+                                                                {% if u.staff_profile.role == "doctor" or u.staff_profile.role == "nurse" %}
+                                <label><input type="checkbox" name="verified" value="yes" required> Credentials checked</label>
+                                <input name="verification_reference" maxlength="200" placeholder="Review reference" required>
+                                {% endif %}
                                 <button type="submit" class="btn btn-primary btn-sm">{% if u.staff_profile.approval_pending %}{% tr "owner.staff_approve" %}{% else %}{% tr "owner.reactivate" %}{% endif %}</button>
                             </form>
                         {% endif %}

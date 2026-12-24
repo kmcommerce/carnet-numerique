@@ -4,13 +4,13 @@ Access restricted to is_staff=True users.
 """
 from django.contrib import messages
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from facilities.models import Facility, Region
 from visits.models import Visit
 from patients.models import Patient as PatientModel
-from accounts.models import Staff
+from accounts.models import Staff, OwnerProfile, UserProfile
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.db import transaction
@@ -247,6 +247,37 @@ def download_report_csv(request, slug):
 # ============================================================
 # Facility Management
 # ============================================================
+def owner_list(request):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+    return render(request, "admin_portal/owner_list.html", {
+        "owners": OwnerProfile.objects.select_related("user", "approved_by").order_by("approved_at", "full_name"),
+    })
+
+
+@require_http_methods(["POST"])
+def owner_approve(request, owner_id):
+    resp = _require_admin(request)
+    if resp:
+        return resp
+    from audit.models import AuditLog
+    from audit.utils import audit
+    reference = request.POST.get("verification_reference", "").strip()
+    with transaction.atomic():
+        owner = get_object_or_404(OwnerProfile.objects.select_for_update(), pk=owner_id)
+        if not owner.approved_at and owner.user.is_active:
+            if request.POST.get("verified") != "yes" or not reference or len(reference) > 200:
+                messages.error(request, "Verify owner identity and enter a review reference.")
+            else:
+                owner.approved_at = timezone.now()
+                owner.approved_by = request.user
+                owner.verification_reference = reference
+                owner.save(update_fields=["approved_at", "approved_by", "verification_reference"])
+                audit(request, AuditLog.Action.UPDATE, description=f"Verified owner profile {owner.pk}")
+    return redirect("admin_portal:owner_list")
+
+
 def facility_list(request):
     resp = _require_admin(request)
     if resp:
@@ -296,7 +327,11 @@ def facility_create(request):
         region = (request.POST.get("region") or "").strip()
         landmark = (request.POST.get("landmark") or "").strip()
 
+        number = request.POST.get("authorization_reference", "").strip()
+        authority = request.POST.get("authorization_authority", "").strip()
         errors = []
+        if not number or not authority or len(number) > 120 or len(authority) > 200:
+            errors.append("Facility authorization reference and issuing authority are required.")
         if not name:
             errors.append("Name is required.")
         if not code:
@@ -319,15 +354,10 @@ def facility_create(request):
             city=city,
             region=region,
             landmark=landmark,
-            is_active=is_test,  # auto-approve in test mode; pending otherwise
+            is_active=False, authorization_reference=number, authorization_authority=authority,
         )
         if hasattr(Facility, "is_test_data"):
             create_kwargs["is_test_data"] = is_test
-        if is_test:
-            if hasattr(Facility, "approved_at"):
-                create_kwargs["approved_at"] = timezone.now()
-            if hasattr(Facility, "approved_by"):
-                create_kwargs["approved_by"] = request.user
 
         f = Facility.objects.create(**create_kwargs)
 
@@ -338,7 +368,7 @@ def facility_create(request):
             AuditLog.Action.CREATE,
             description=(
                 f"created facility {code} "
-                f"({'auto-approved, test data' if is_test else 'pending approval'})"
+                f"(pending approval)"
             ),
         )
 
@@ -357,6 +387,20 @@ def facility_edit(request, facility_id):
     facility = Facility.objects.get(id=facility_id)
 
     if request.method == "POST":
+        number = request.POST.get("authorization_reference", facility.authorization_reference).strip()
+        authority = request.POST.get("authorization_authority", facility.authorization_authority).strip()
+        if len(number) > 120 or len(authority) > 200:
+            messages.error(request, "Invalid authorization details.")
+            return redirect("admin_portal:facility_list")
+        identity_changed = any((request.POST.get(key) or getattr(facility, key)).strip() != getattr(facility, key)
+                               for key in ("name", "city", "quartier", "region", "landmark"))
+        if identity_changed or number != facility.authorization_reference or authority != facility.authorization_authority:
+            facility.is_active = False
+            facility.approved_at = None
+            facility.approved_by = None
+            facility.authorization_verified_reference = ""
+        facility.authorization_reference = number
+        facility.authorization_authority = authority
         facility.name = (request.POST.get("name") or facility.name).strip()
         facility.phone = (request.POST.get("phone") or "").strip()
         facility.quartier = (request.POST.get("quartier") or "").strip()
@@ -383,7 +427,16 @@ def facility_approve(request, facility_id):
     if resp:
         return resp
 
-    facility = Facility.objects.get(id=facility_id)
+    facility = get_object_or_404(Facility, pk=facility_id)
+    owner = OwnerProfile.objects.filter(user_id=facility.additional_owner_id).first()
+    if not owner:
+        owner = OwnerProfile.objects.filter(user__staff_profile__facility=facility, user__staff_profile__role="owner").first()
+    # Every new or renewed facility approval needs independent authorization verification.
+    ref = request.POST.get("verification_reference", "").strip()
+    if ((facility.additional_owner_id or owner) and (not owner or not owner.approved_at or not owner.user.is_active)) or not facility.authorization_reference or not facility.authorization_authority or request.POST.get("verified") != "yes" or not ref or len(ref) > 200:
+        messages.error(request, "Approve the owner and verify the facility authorization before activation.")
+        return redirect("admin_portal:facility_list")
+    facility.authorization_verified_reference = ref
     facility.is_active = True
     facility.approved_at = timezone.now()
     facility.approved_by = request.user
@@ -482,37 +535,39 @@ def staff_create(request):
             errors.append("Username already taken.")
         if not first_name or not last_name:
             errors.append("First and last name required.")
-        if not facility_id:
-            errors.append("Facility is required.")
-        if not role:
-            errors.append("Role is required.")
+        facility = FacilityModel.objects.filter(pk=facility_id).first() if facility_id.isdecimal() and len(facility_id) <= 10 else None
+        if not facility:
+            errors.append("Select a valid facility.")
+        if role not in ["nurse", "doctor", "manager", "advisor"]:
+            errors.append("Select a valid personnel role; owners sign up separately.")
 
         if errors:
             return render(request, "admin_portal/staff_create.html", {
                 "errors": errors,
                 "facilities": FacilityModel.objects.order_by("name"),
-                "roles": Staff.Role.choices,
+                "roles": [(key, label) for key, label in Staff.Role.choices if key != "owner"],
             })
 
         import secrets
         temp_password = secrets.token_urlsafe(12)
 
-        user = User.objects.create_user(
-            username=username, email=email, password=temp_password,
-            first_name=first_name, last_name=last_name,
-            is_staff=True, is_active=True,
-        )
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=username, email=email, password=temp_password,
+                first_name=first_name, last_name=last_name,
+                is_staff=False, is_active=False,
+            )
 
-        facility = FacilityModel.objects.get(id=facility_id)
-        is_test = _is_in_test_mode(request)
-        Staff.objects.create(
-            user=user,
-            full_name=f"{first_name} {last_name}",
-            facility=facility,
-            role=role,
-            is_test_data=is_test,
-        )
-
+            is_test = facility.is_test_data
+            if is_test:
+                UserProfile.objects.create(user=user, test_mode=True)
+            Staff.objects.create(
+                user=user,
+                full_name=f"{first_name} {last_name}",
+                facility=facility,
+                role=role,
+                is_test_data=is_test, approval_pending=True, credential_review_required=role in ("doctor", "nurse"),
+            )
         from audit.models import AuditLog
         from audit.utils import audit
         audit(request, AuditLog.Action.CREATE, description=f"created staff {username}")
@@ -523,7 +578,7 @@ def staff_create(request):
 
     return render(request, "admin_portal/staff_create.html", {
         "facilities": FacilityModel.objects.order_by("name"),
-        "roles": Staff.Role.choices,
+        "roles": [(key, label) for key, label in Staff.Role.choices if key != "owner"],
     })
 
 
@@ -536,19 +591,36 @@ def staff_edit(request, user_id):
     user = User.objects.get(id=user_id)
 
     if request.method == "POST":
-        user.first_name = request.POST.get("first_name", user.first_name)
-        user.last_name = request.POST.get("last_name", user.last_name)
-        user.email = request.POST.get("email", user.email)
-        user.save()
-
-        try:
-            staff = user.staff_profile
-            staff.full_name = f"{user.first_name} {user.last_name}"
-            staff.facility_id = request.POST.get("facility") or staff.facility_id
-            staff.role = request.POST.get("role") or staff.role
-            staff.save()
-        except Staff.DoesNotExist:
-            pass
+        with transaction.atomic():
+            user = get_object_or_404(User.objects.select_for_update(), pk=user_id)
+            staff = Staff.objects.select_for_update().filter(user=user).first()
+            first = request.POST.get("first_name", user.first_name).strip()
+            last = request.POST.get("last_name", user.last_name).strip()
+            email = request.POST.get("email", user.email).strip()
+            if staff:
+                role = request.POST.get("role", staff.role)
+                facility = get_object_or_404(FacilityModel, pk=request.POST.get("facility") or staff.facility_id)
+                number = request.POST.get("credential_number", staff.credential_number).strip()
+                authority = request.POST.get("credential_authority", staff.credential_authority).strip()
+                if role not in ["nurse", "doctor", "manager", "advisor"] or facility.is_test_data != staff.is_test_data or len(number) > 120 or len(authority) > 200 or staff.role == "owner":
+                    messages.error(request, "Invalid role, facility or credential details.")
+                    return redirect("admin_portal:staff_list")
+                changed = (first != user.first_name or last != user.last_name or email != user.email or role != staff.role or facility.pk != staff.facility_id or number != staff.credential_number or authority != staff.credential_authority)
+                if changed:
+                    staff.approval_pending = True
+                    staff.credential_review_required = role in ("doctor", "nurse")
+                    staff.credential_verified_at = None
+                    staff.credential_verified_by = None
+                    staff.credential_verification_reference = ""
+                    user.is_active = False
+                staff.full_name = f"{first} {last}".strip()
+                staff.facility = facility
+                staff.role = role
+                staff.credential_number = number
+                staff.credential_authority = authority
+                staff.save()
+            user.first_name, user.last_name, user.email = first, last, email
+            user.save()
 
         from audit.models import AuditLog
         from audit.utils import audit
@@ -578,13 +650,31 @@ def staff_activate(request, user_id):
     with transaction.atomic():
         user = get_object_or_404(get_user_model().objects.select_for_update(), id=user_id)
         staff = Staff.objects.select_for_update().filter(user=user).first()
-        if staff and staff.approval_pending:
+        if staff and (staff.approval_pending or staff.credential_review_required or staff.role in ("doctor", "nurse")):
+            if staff.role in ("nurse", "doctor"):
+                reference = request.POST.get("verification_reference", "").strip()
+                if not staff.credential_number or not staff.credential_authority or request.POST.get("verified") != "yes" or not reference or len(reference) > 200:
+                    messages.error(request, "Verify the professional credentials and enter the review reference.")
+                    return redirect("admin_portal:staff_list")
+
+            if staff.role in ("nurse", "doctor") and Staff.objects.filter(
+                is_test_data=staff.is_test_data, credential_verified_at__isnull=False,
+                credential_number__iexact=staff.credential_number,
+                credential_authority__iexact=staff.credential_authority,
+            ).exclude(pk=staff.pk).exists():
+                messages.error(request, "This professional credential is already associated with a verified account. Investigate before approval.")
+                return redirect("admin_portal:staff_list")
             facility = FacilityModel.objects.select_for_update().get(pk=staff.facility_id)
             if not facility.is_active or not facility.approved_at:
                 messages.error(request, t("owner.approve_facility_first"))
                 return redirect("admin_portal:staff_list")
             staff.approval_pending = False
-            staff.save(update_fields=["approval_pending"])
+            if staff.role in ("nurse", "doctor"):
+                staff.credential_review_required = True
+                staff.credential_verified_at = timezone.now()
+                staff.credential_verified_by = request.user
+                staff.credential_verification_reference = reference
+            staff.save(update_fields=["approval_pending", "credential_review_required", "credential_verified_at", "credential_verified_by", "credential_verification_reference"])
             audit(request, AuditLog.Action.UPDATE, description=f"Approved personnel {user.pk} at facility {facility.pk}")
         else:
             audit(request, AuditLog.Action.UPDATE, description=f"Activated staff {user.pk}")
@@ -623,8 +713,18 @@ def staff_transfer(request, user_id):
         facility = FacilityModel.objects.get(id=new_facility_id)
         try:
             old_code = user.staff_profile.facility.code
-            user.staff_profile.facility = facility
-            user.staff_profile.save()
+            staff = user.staff_profile
+            if staff.role == "owner" or facility.is_test_data != staff.is_test_data:
+                return redirect("admin_portal:staff_list")
+            staff.facility = facility
+            staff.approval_pending = True
+            staff.credential_review_required = staff.role in ("nurse", "doctor")
+            staff.credential_verified_at = None
+            staff.credential_verified_by = None
+            staff.credential_verification_reference = ""
+            staff.save()
+            user.is_active = False
+            user.save(update_fields=["is_active"])
             from audit.models import AuditLog
             from audit.utils import audit
             audit(request, AuditLog.Action.UPDATE,
@@ -895,61 +995,12 @@ def staff_import_download(request):
 
 
 def _do_import_from_rows(rows):
-    """Create staff from validated rows. Returns (created, skipped)."""
-    import secrets
-    from django.contrib.auth import get_user_model
-    User = get_user_model()
-
-    created = []
-    skipped = []
-
-    for row in rows:
-        if row.get("errors"):
-            skipped.append({
-                "row_number": row.get("row_number"),
-                "username": row.get("username", ""),
-                "errors": row["errors"],
-            })
-            continue
-
-        temp_password = secrets.token_urlsafe(12)
-        is_manager = (row["role"] == "manager")
-
-        try:
-            user = User.objects.create_user(
-                username=row["username"],
-                email=row.get("email", ""),
-                password=temp_password,
-                first_name=row["first_name"],
-                last_name=row["last_name"],
-                is_staff=is_manager,
-                is_active=True,
-            )
-
-            facility = FacilityModel.objects.get(code=row["facility_code"])
-            Staff.objects.create(
-                user=user,
-                full_name=f"{row['first_name']} {row['last_name']}",
-                facility=facility,
-                role=row["role"],
-            )
-
-            created.append({
-                "row_number": row.get("row_number"),
-                "username": row["username"],
-                "full_name": f"{row['first_name']} {row['last_name']}",
-                "facility_code": row["facility_code"],
-                "role": row["role"],
-                "temp_password": temp_password,
-            })
-        except Exception as e:
-            skipped.append({
-                "row_number": row.get("row_number"),
-                "username": row.get("username", ""),
-                "errors": [str(e)],
-            })
-
-    return created, skipped
+    """Revalidate imported rows server-side and create pending personnel atomically."""
+    from .csv_import import create_staff_from_rows
+    if not isinstance(rows, list):
+        return [], []
+    valid_rows = [dict(row, _row_number=row.get("row_number")) for row in rows if isinstance(row, dict)]
+    return create_staff_from_rows(valid_rows)
 
 
 def about_view(request):

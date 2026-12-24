@@ -47,6 +47,10 @@ class Facility(models.Model):
         help_text="Owner account responsible for an additional facility."
     )
 
+    authorization_reference = models.CharField(max_length=120, blank=True)
+    authorization_authority = models.CharField(max_length=200, blank=True)
+    authorization_verified_reference = models.CharField(max_length=200, blank=True)
+
     # Approval system (pilot: facilities must be approved by admin before use)
     is_active = models.BooleanField(
         default=False, db_index=True,
