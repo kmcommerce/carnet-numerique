@@ -15,7 +15,7 @@ def test_mode(user):
 def clinical_staff(user):
     if not user or not user.is_authenticated or not user.is_active:
         return None
-    row = Staff.objects.filter(user=user, facility__is_active=True, facility__approved_at__isnull=False,
+    row = Staff.objects.filter(user=user, approval_pending=False, facility__is_active=True, facility__approved_at__isnull=False,
                                role__in=["nurse", "doctor", "advisor"]).select_related("facility").first()
     if row and row.facility.is_test_data == test_mode(user):
         if row.role != "advisor" or (test_mode(user) and row.is_test_data):

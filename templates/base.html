@@ -1,12 +1,12 @@
 {% load static %}
 {% load i18n_extras %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Carnet Numérique{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=6">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="csrf-token" content="{{ csrf_token }}">
     <style>
@@ -25,15 +25,13 @@
         {% if user.is_authenticated %}
             <nav class="app-nav">
                 <a href="/">{% tr "nav.home" %}</a>
-                <a href="/patients/new/">{% tr "nav.register_patient" %}</a>
-                <a href="/visits/new/">{% tr "nav.add_visit" %}</a>
+                {% if not welcome %}<a href="/patients/new/">{% tr "nav.register_patient" %}</a>{% endif %}
                 {% if offline_device_enabled %}<a href="{% url 'offline_device' %}">Offline device / Appareil hors ligne</a>{% endif %}
                 <a href="/about/">{% tr "nav.about" %}</a>
-                <a href="/patient/" target="_blank" rel="noopener">{% tr "nav.patient_portal" %}</a>
+                <a href="{% url 'language_select' %}?next={{ request.get_full_path|urlencode }}">{% tr "landing.change_language" %}</a>
                 {% include "partials/offline_chip.html" %}
                 <span class="user">
-                    {{ user.get_full_name|default:user.username }}
-                    &middot;
+                    {% if not welcome %}{{ user.get_full_name|default:user.username }} ·{% endif %}
                     <form method="post" action="/logout/" id="logout-form" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">{% tr "nav.logout" %}</button></form>
                 </span>
             </nav>

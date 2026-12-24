@@ -1,4 +1,5 @@
 from datetime import date
+from django.utils import timezone
 from django.conf import settings
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -40,11 +41,16 @@ def home(request):
     staff_member = None
     if request.user.is_authenticated:
         staff_member = Staff.objects.filter(user=request.user).select_related("facility").first()
+    from common.i18n import tr_choice
+    display_name = (staff_member.full_name if staff_member else "") or request.user.get_full_name() or request.user.get_username()
+    welcome = t("staff.home.welcome", name=display_name)
+    role_label = tr_choice("staff_role", staff_member.role, staff_member.get_role_display()) if staff_member else t("landing.admin")
     is_owner = bool(staff_member and staff_member.role == "owner")
     facility = staff_member.facility if staff_member else None
     q = (request.GET.get("q") or "").strip()
+    consent_filter = request.GET.get("consent") == "pending"
 
-    if q:
+    if q or consent_filter:
         phone_digits = "".join(ch for ch in q if ch.isdigit())
         if phone_digits.startswith("237") and len(phone_digits) > 3:
             phone_digits = phone_digits[3:]
@@ -58,7 +64,11 @@ def home(request):
         )
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
-        patients_qs = patient_queryset(request.user).filter(query)
+        patients_qs = patient_queryset(request.user)
+        if q:
+            patients_qs = patients_qs.filter(query)
+        if consent_filter:
+            patients_qs = patients_qs.filter(consent_status=Patient.ConsentStatus.PENDING)
         patients = patients_qs.order_by("last_name", "first_name")[:50]
 
         if patients:
@@ -66,14 +76,16 @@ def home(request):
 
         return render(request, "home.html", {
             "q": q,
+            "consent_filter": consent_filter,
+            "result_count": patients_qs.count(),
             "patients": patients,
             "is_search": True,
-            "staff_member": staff_member,
+            "staff_member": staff_member, "welcome": welcome, "role_label": role_label,
             "is_owner": is_owner,
-            "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
+        "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
         })
 
-    today = date.today()
+    today = timezone.localdate()
     visits_qs = visit_queryset(request.user).filter(visit_date__date=today)
     patients_base = patient_queryset(request.user)
     if facility:
@@ -84,22 +96,21 @@ def home(request):
         .select_related("patient", "facility", "staff")
         .order_by("-visit_date")[:20]
     )
-    recent_patients = patients_base.order_by("-created_at")[:20]
-    missing_consent = (
-        patients_base.exclude(consent_status=Patient.ConsentStatus.GIVEN)
-        .order_by("-created_at")[:10]
-    )
+    recent_patients = patients_base.order_by("-created_at")[:10]
+    pending = patients_base.filter(consent_status=Patient.ConsentStatus.PENDING)
 
     return render(request, "home.html", {
         "q": "",
         "is_search": False,
-        "staff_member": staff_member,
+        "staff_member": staff_member, "welcome": welcome, "role_label": role_label,
         "is_owner": is_owner,
-            "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
+        "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
         "today": today,
         "today_visits": today_visits,
+        "today_visit_count": visits_qs.count(),
+        "patient_count": patients_base.count(),
+        "pending_count": pending.count(),
         "recent_patients": recent_patients,
-        "missing_consent": missing_consent,
     })
 
 
@@ -303,7 +314,12 @@ from urllib.parse import urlparse
 
 def landing_view(request):
     if request.user.is_authenticated:
-        return redirect("home")
+        from facilities.owner_views import _get_owner
+        if _get_owner(request):
+            return redirect("owner_dashboard")
+        from common.permissions import can_use_clinical_api
+        if can_use_clinical_api(request.user):
+            return redirect("home")
     return render(request, "landing.html")
 
 def staff_chooser(request):

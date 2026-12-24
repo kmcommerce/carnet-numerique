@@ -1,0 +1,12 @@
+# Language-first onboarding and staff approval (staging acceptance)
+Use only staging and synthetic records. Existing staff retain their current approval status through the additive accounts migration 0007. No seed reset is needed.
+- Open the root in a fresh browser profile: choose English or Français; the choice persists in the language cookie and can be changed at any time.
+- The next page offers patient, facility owner, and clinical personnel directly. Platform administration remains a separate utility link.
+- Owner: sign in or register a fictional facility. A newly registered owner can access only their management dashboard while the facility is pending. Owners and managers cannot clinically access patients by virtue of their management role.
+- Submit fictional nurses/doctors using Add personnel. The user is inactive and the staff profile pending. Owners cannot approve personnel or activate pending accounts. Name, email and role changes by owners require reapproval. Suspended facilities are blocked.
+- As a platform superuser, use Admin portal → Facilities to approve the facility, then Admin portal → Staff → Approve personnel. Approving a facility alone must not activate staff. The staff list now includes normal clinical accounts without Django admin privilege. Approval is audited; it does not grant Django admin permissions.
+- Sign in using the new staff account at the correct facility. Check that the greeting uses Staff.full_name, or for an admin without a staff profile the Django account name/username. Verify French text.
+- Staff dashboard: today’s visits, authorized patient count, pending consent count (all scoped to authorized records). Select pending consent to filter the patient list. The default recent list displays 10; search displays up to 50 and indicates total matching records. A visit is created from an authorized patient record, not from an unscoped shortcut.
+- Confirm owner/manager cannot approve personnel, change someone at a different clinic, or use clinical endpoints. Verify pending staff cannot log in or use patient API; facility approval does not bypass individual approval.
+- Test mobile widths, language switch, patient search, consent filter, and offline device approval, patient/visit queuing and sync. Do not clear encrypted browser storage while queues are pending.
+- This change adds a migration and changes the static shell cache version, not the encrypted vault. Reconcile pending writes before rebuilding staging. Do not reseed staging after QA starts.

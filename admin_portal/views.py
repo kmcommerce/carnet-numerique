@@ -12,7 +12,8 @@ from visits.models import Visit
 from patients.models import Patient as PatientModel
 from accounts.models import Staff
 from django.contrib.auth import get_user_model
-from django.db.models import Count
+from django.db.models import Count, Q
+from django.db import transaction
 
 
 def _require_admin(request):
@@ -68,7 +69,7 @@ def dashboard(request):
     # Totals
     total_patients = PatientModel.objects.count()
     total_facilities = FacilityModel.objects.count()
-    total_staff = User.objects.filter(is_staff=True).count()
+    total_staff = User.objects.filter(staff_profile__isnull=False).count()
 
     # Visits today
     visits_today = Visit.objects.filter(visit_date__date=today).count()
@@ -430,7 +431,7 @@ def staff_list(request):
     facility_id = (request.GET.get("facility") or "").strip()
     role = (request.GET.get("role") or "").strip()
 
-    qs = User.objects.filter(is_staff=True).select_related("staff_profile__facility")
+    qs = User.objects.filter(Q(is_staff=True) | Q(staff_profile__isnull=False)).select_related("staff_profile__facility")
     if region:
         qs = qs.filter(staff_profile__facility__region=region)
     if facility_id:
@@ -567,14 +568,26 @@ def staff_activate(request, user_id):
     if resp:
         return resp
 
-    User = get_user_model()
-    user = User.objects.get(id=user_id)
-    user.is_active = True
-    user.save()
-
+    from django.shortcuts import get_object_or_404
     from audit.models import AuditLog
     from audit.utils import audit
-    audit(request, AuditLog.Action.UPDATE, description=f"activated staff {user.username}")
+    from common.i18n import t
+
+    with transaction.atomic():
+        user = get_object_or_404(get_user_model().objects.select_for_update(), id=user_id)
+        staff = Staff.objects.select_for_update().filter(user=user).first()
+        if staff and staff.approval_pending:
+            facility = FacilityModel.objects.select_for_update().get(pk=staff.facility_id)
+            if not facility.is_active or not facility.approved_at:
+                messages.error(request, t("owner.approve_facility_first"))
+                return redirect("admin_portal:staff_list")
+            staff.approval_pending = False
+            staff.save(update_fields=["approval_pending"])
+            audit(request, AuditLog.Action.UPDATE, description=f"Approved personnel {user.pk} at facility {facility.pk}")
+        else:
+            audit(request, AuditLog.Action.UPDATE, description=f"Activated staff {user.pk}")
+        user.is_active = True
+        user.save(update_fields=["is_active"])
     return redirect("admin_portal:staff_list")
 
 

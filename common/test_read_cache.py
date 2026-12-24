@@ -63,7 +63,7 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/sw.js")
         body = r.content.decode()
         self.assertIn("/offline/patient/", body)
-        self.assertIn("carnet-shell-v4", body)
+        self.assertIn("carnet-shell-v5", body)
 
     def test_pages_include_capture_hooks_and_cache_script(self):
         user = get_user_model().objects.create_user(username="cap-user", password="x")

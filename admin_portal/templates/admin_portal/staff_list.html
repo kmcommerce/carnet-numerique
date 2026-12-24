@@ -1,4 +1,5 @@
 {% extends "admin_portal/base.html" %}
+{% load i18n_extras %}
 {% block title %}Staff — Admin{% endblock %}
 {% block content %}
 
@@ -78,7 +79,9 @@
                         {% endif %}
                     </td>
                     <td>
-                        {% if u.is_active %}
+                        {% if u.staff_profile.approval_pending %}
+                            <span class="badge badge-warning">{% tr "owner.staff_pending" %}</span>
+                        {% elif u.is_active %}
                             <span class="badge badge-ok">✓ Active</span>
                         {% else %}
                             <span class="badge badge-declined">✕ Inactive</span>
@@ -93,18 +96,18 @@
                     </td>
                     <td style="text-align: right; white-space: nowrap;">
                         <a href="/admin-portal/staff/{{ u.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
-                        {% if u.is_active %}
-                            <form method="post" action="/admin-portal/staff/{{ u.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ u.username }}?');">
+                        {% if u.is_active and not u.staff_profile.approval_pending %}
+                            <form method="post" action="/admin-portal/staff/{{ u.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ u.username|escapejs }}?');">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--danger);">Deactivate</button>
                             </form>
                         {% else %}
                             <form method="post" action="/admin-portal/staff/{{ u.id }}/activate/" style="display: inline;">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                                <button type="submit" class="btn btn-primary btn-sm">{% if u.staff_profile.approval_pending %}{% tr "owner.staff_approve" %}{% else %}{% tr "owner.reactivate" %}{% endif %}</button>
                             </form>
                         {% endif %}
-                        <form method="post" action="/admin-portal/staff/{{ u.id }}/reset-password/" style="display: inline;" onsubmit="return confirm('Reset password for {{ u.username }}?');">
+                        <form method="post" action="/admin-portal/staff/{{ u.id }}/reset-password/" style="display: inline;" onsubmit="return confirm('Reset password for {{ u.username|escapejs }}?');">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-secondary btn-sm">Reset</button>
                         </form>

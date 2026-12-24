@@ -28,6 +28,8 @@ class Staff(models.Model):
     )
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.NURSE)
     is_test_data = models.BooleanField(default=False, db_index=True)
+    approval_pending = models.BooleanField(default=False, db_index=True,
+        help_text="Owner-submitted personnel must be approved by a platform administrator.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

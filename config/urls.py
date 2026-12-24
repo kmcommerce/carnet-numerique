@@ -43,6 +43,7 @@ urlpatterns = [
     path("home/", home, name="home"),
     path("staff/", staff_chooser, name="staff_chooser"),
     path("staff/owner/", owner_views.owner_register, name="staff_owner"),
+    path("staff/owner/login/", owner_views.owner_login, name="owner_login"),
     path("staff/owner/pending/", owner_views.owner_pending, name="owner_pending"),
     path("staff/owner/personnel/new/", owner_views.owner_personnel_new, name="owner_personnel_new"),
     path("staff/owner/personnel/<int:staff_id>/toggle/", owner_views.owner_personnel_toggle, name="owner_personnel_toggle"),

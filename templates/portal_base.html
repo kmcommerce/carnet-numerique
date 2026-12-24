@@ -1,0 +1,27 @@
+{% load static i18n_extras %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Carnet Numérique{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
+</head>
+<body class="portal-page">
+{% if IS_STAGING %}<div class="staging-notice" role="status">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
+<header class="portal-header">
+  <a class="portal-brand" href="{% url 'landing' %}"><span class="brand-mark" aria-hidden="true">+</span> Carnet Numérique</a>
+  <nav class="portal-nav">
+    {% block portal_nav %}
+    <a href="{% url 'language_select' %}?next={{ request.get_full_path|urlencode }}">{% tr "landing.change_language" %}</a>
+    <a href="{% url 'about' %}">{% tr "nav.about" %}</a>
+    {% endblock %}
+  </nav>
+</header>
+<main class="portal-main {% block main_class %}{% endblock %}">
+{% if messages %}<div class="messages">{% for m in messages %}<div class="message message-{{ m.tags }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer class="app-footer">{% tr "footer.text" %}</footer>
+</body>
+</html>

@@ -1,33 +1,10 @@
+{% extends "portal_base.html" %}
 {% load i18n_extras %}
-<!doctype html>
-<html lang="{{ LANGUAGE_CODE|default:'en' }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% tr "staff.owner_title" %} · Carnet Numérique</title>
-<style>
-  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
-  main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
-  h1{font-size:26px;margin:0 0 4px}
-  .lede{color:#4B5F59;margin:0 0 20px}
-  fieldset{border:1px solid #DCE5E1;border-radius:12px;background:#fff;padding:16px;margin:0 0 16px}
-  legend{font-weight:600;padding:0 8px}
-  label{display:block;font-size:14px;margin:12px 0 4px;color:#0E1F1A}
-  input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #DCE5E1;
-    border-radius:8px;font-size:16px;box-sizing:border-box;background:#fff}
-  input:focus{outline:2px solid #0E1F1A;outline-offset:1px}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .err{background:#FEE4E2;color:#B42318;border:1px solid #F5B5AE;border-radius:8px;padding:10px 12px;margin:0 0 12px}
-  button{min-height:48px;width:100%;padding:12px;border:0;border-radius:10px;background:#0B6E5B;
-    color:#fff;font-size:16px;font-weight:600;cursor:pointer}
-  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:12px;
-    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
-  @media (max-width:520px){.row{grid-template-columns:1fr}}
-</style>
-</head>
-<body>
-<main>
-  <a class="back" href="/staff/">{% tr "staff.back" %}</a>
+{% block title %}{% tr "staff.owner_title" %} · Carnet Numérique{% endblock %}
+{% block main_class %}form-main structured-form{% endblock %}
+{% block content %}
+
+  <a class="back-link" href="{% url 'owner_login' %}">{% tr "owner.sign_in_existing" %}</a>
   <h1>{% tr "owner.register_title" %}</h1>
   <p class="lede">{% tr "owner.register_lede" %}</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
@@ -38,7 +15,7 @@
       <label>{% tr "owner.full_name" %}<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
       <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
       <label>{% tr "owner.phone" %}<input name="phone" value="{{ data.phone|default:'' }}"></label>
-      <label>{% tr "owner.password" %}<input name="password" type="password" minlength="8" required></label>
+      <label>{% tr "owner.password" %}<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
     </fieldset>
     <fieldset>
       <legend>{% tr "owner.facility_legend" %}</legend>
@@ -55,6 +32,6 @@
     </fieldset>
     <button type="submit">{% tr "owner.submit" %}</button>
   </form>
-</main>
-</body>
-</html>
+
+
+{% endblock %}
