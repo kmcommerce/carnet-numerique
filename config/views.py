@@ -1,4 +1,5 @@
 from datetime import date
+from django.utils import timezone
 from django.conf import settings
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -9,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
 from common.i18n import t
+from common.permissions import registration_required, active_staff, clinical_required, patient_queryset, visit_queryset, vaccination_queryset, clinical_staff, test_mode
 from django.shortcuts import get_object_or_404, redirect, render
 
 from audit.models import AuditLog
@@ -33,17 +35,22 @@ def _is_in_test_mode(request):
 
 
 
-@login_required
+@clinical_required
 def home(request):
     from accounts.models import Staff
     staff_member = None
     if request.user.is_authenticated:
         staff_member = Staff.objects.filter(user=request.user).select_related("facility").first()
+    from common.i18n import tr_choice
+    display_name = (staff_member.full_name if staff_member else "") or request.user.get_full_name() or request.user.get_username()
+    welcome = t("staff.home.welcome", name=display_name)
+    role_label = tr_choice("staff_role", staff_member.role, staff_member.get_role_display()) if staff_member else t("landing.admin")
     is_owner = bool(staff_member and staff_member.role == "owner")
     facility = staff_member.facility if staff_member else None
     q = (request.GET.get("q") or "").strip()
+    consent_filter = request.GET.get("consent") == "pending"
 
-    if q:
+    if q or consent_filter:
         phone_digits = "".join(ch for ch in q if ch.isdigit())
         if phone_digits.startswith("237") and len(phone_digits) > 3:
             phone_digits = phone_digits[3:]
@@ -57,162 +64,171 @@ def home(request):
         )
         if phone_digits:
             query |= Q(phone__icontains=phone_digits)
-        patients_qs = Patient.objects.filter(query)
-        if facility:
-            patients_qs = patients_qs.filter(visits__facility=facility).distinct()
+        patients_qs = patient_queryset(request.user)
+        if q:
+            patients_qs = patients_qs.filter(query)
+        if consent_filter:
+            patients_qs = patients_qs.filter(consent_status=Patient.ConsentStatus.PENDING)
         patients = patients_qs.order_by("last_name", "first_name")[:50]
 
         if patients:
-            audit(request, AuditLog.Action.SEARCH, description=f"q={q!r} matched {patients.__len__()}")
+            audit(request, AuditLog.Action.SEARCH, description=f"patient search matched {patients.__len__()}")
 
         return render(request, "home.html", {
             "q": q,
+            "consent_filter": consent_filter,
+            "result_count": patients_qs.count(),
             "patients": patients,
             "is_search": True,
-            "staff_member": staff_member,
+            "staff_member": staff_member, "welcome": welcome, "role_label": role_label,
             "is_owner": is_owner,
+        "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
         })
 
-    today = date.today()
-    visits_qs = Visit.objects.filter(visit_date__date=today)
-    patients_base = Patient.objects.all()
+    today = timezone.localdate()
+    visits_qs = visit_queryset(request.user).filter(visit_date__date=today)
+    patients_base = patient_queryset(request.user)
     if facility:
         visits_qs = visits_qs.filter(facility=facility)
-        patients_base = patients_base.filter(visits__facility=facility).distinct()
 
     today_visits = (
         visits_qs
         .select_related("patient", "facility", "staff")
         .order_by("-visit_date")[:20]
     )
-    recent_patients = patients_base.order_by("-created_at")[:20]
-    missing_consent = (
-        patients_base.exclude(consent_status=Patient.ConsentStatus.GIVEN)
-        .order_by("-created_at")[:10]
-    )
+    recent_patients = patients_base.order_by("-created_at")[:10]
+    pending = patients_base.filter(consent_status=Patient.ConsentStatus.PENDING)
 
     return render(request, "home.html", {
         "q": "",
         "is_search": False,
-        "staff_member": staff_member,
+        "staff_member": staff_member, "welcome": welcome, "role_label": role_label,
         "is_owner": is_owner,
+        "offline_device_enabled": settings.OFFLINE_MANAGED_DEVICES and bool(clinical_staff(request.user)),
         "today": today,
         "today_visits": today_visits,
+        "today_visit_count": visits_qs.count(),
+        "patient_count": patients_base.count(),
+        "pending_count": pending.count(),
         "recent_patients": recent_patients,
-        "missing_consent": missing_consent,
     })
 
 
-@login_required
+@clinical_required
 def patient_detail(request, patient_id):
-    patient = get_object_or_404(Patient, pk=patient_id)
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
 
-    visits = patient.visits.select_related("facility", "staff").prefetch_related(
+    visits = visit_queryset(request.user).filter(patient=patient).select_related("facility", "staff").prefetch_related(
         "prescriptions", "lab_results"
     ).order_by("-visit_date")[:30]
     prescriptions = (
         Prescription.objects
-        .filter(visit__patient=patient)
+        .filter(visit__in=visit_queryset(request.user).filter(patient=patient))
         .select_related("visit")
         .order_by("-visit__visit_date", "-created_at")[:20]
     )
-    vaccinations = patient.vaccinations.order_by("-date_given")[:20]
+    vaccinations = vaccination_queryset(request.user).filter(patient=patient).order_by("-date_given")[:20]
+    from labs.models import LabResult
+    lab_results = LabResult.objects.filter(visit__in=visit_queryset(request.user).filter(patient=patient), is_test_data=patient.is_test_data).select_related("visit").order_by("-created_at")[:30]
     qr_data_uri = _patient_qr_data_uri(patient)
 
     audit(request, AuditLog.Action.VIEW, patient=patient, description=f"view patient {patient.patient_code}")
 
     return render(request, "patients/detail.html", {
         "patient": patient, "visits": visits, "prescriptions": prescriptions,
-        "vaccinations": vaccinations, "qr_data_uri": qr_data_uri,
+        "vaccinations": vaccinations, "lab_results": lab_results, "qr_data_uri": qr_data_uri,
     })
 
 
-@login_required
-def patient_new(request):
+def _offline_scope(request):
+    from common.vault import vault_scope
+    return vault_scope(request.user, request.COOKIES.get("carnet_device")) or ""
+
+
+def _form_uuid(request):
+    import uuid
+    from django.core.exceptions import SuspiciousOperation
     if request.method == "POST":
-        form = PatientForm(request.POST, request_user=request.user)
-        if form.is_valid():
-            patient = form.save()
-            if _is_in_test_mode(request):
-                patient.is_test_data = True
-                patient.save(update_fields=["is_test_data"])
-            audit(request, AuditLog.Action.CREATE, patient=patient, description=f"register {patient.patient_code}")
-            messages.success(
-                request,
-                t("msg.patient_registered", last=patient.last_name, first=patient.first_name, code=patient.patient_code),
-            )
+        try:
+            return uuid.UUID(request.POST.get("client_uuid", ""))
+        except ValueError:
+            raise SuspiciousOperation("Missing or invalid submission UUID")
+    return uuid.uuid4()
+
+
+@registration_required
+def patient_new(request):
+    from patients.services import create_patient_idempotent
+    uid = _form_uuid(request)
+    form = PatientForm(request.POST if request.method == "POST" else None, request_user=request.user)
+    if request.method == "POST":
+        payload = {name: request.POST.get(name, "") for name in form.fields}
+        result = create_patient_idempotent(request.user, payload, uid)
+        if result["status"] != "error":
+            patient = result["patient"]
+            messages.success(request, t("msg.patient_registered", last=patient.last_name, first=patient.first_name, code=patient.patient_code))
+            staff = active_staff(request.user)
+            if staff and staff.role == "receptionist":
+                return redirect("staff_workbench")
             return redirect("patient_detail", patient_id=patient.id)
-    else:
-        form = PatientForm(request_user=request.user)
-    return render(request, "patients/new.html", {"form": form})
+        form.is_valid()
+        for field, errors in result["errors"].items():
+            if field not in form.errors:
+                for error in errors:
+                    form.add_error(field if field in form.fields else None, error)
+    return render(request, "patients/new.html", {"form": form, "client_uuid": uid, "offline_scope": _offline_scope(request)})
 
 
-@login_required
+@clinical_required
 def visit_new(request):
+    from common.permissions import role_allows
+    from django.core.exceptions import PermissionDenied
+    if not role_allows(request.user, "visit"):
+        raise PermissionDenied
+    from visits.services import create_visit_idempotent
+    uid = _form_uuid(request)
     patient_id = request.GET.get("patient_id") or request.POST.get("patient_id")
     if not patient_id:
         messages.error(request, t("msg.no_patient_specified"))
         return redirect("home")
-    patient = get_object_or_404(Patient, pk=patient_id)
-
-    if request.method == "POST":
-        form = VisitForm(request.POST, request_user=request.user)
-        formset = PrescriptionFormSet(request.POST)
-        lab_formset = LabResultFormSet(request.POST)
-        vacc_formset = VaccinationFormSet(request.POST)
-
-        if (form.is_valid() and formset.is_valid()
-                and lab_formset.is_valid() and vacc_formset.is_valid()):
-            with transaction.atomic():
-                visit = form.save(commit=False)
-                visit.patient = patient
-                visit.staff = request.user
-                visit.is_test_data = patient.is_test_data or _is_in_test_mode(request)
-                visit.save()
-
-                formset.instance = visit
-                formset.save()
-
-                lab_formset.instance = visit
-                lab_formset.save()
-
-                vacc_formset.instance = visit
-                for vf in vacc_formset.forms:
-                    cleaned = getattr(vf, "cleaned_data", None)
-                    if cleaned and not cleaned.get("DELETE") and not vf.instance.patient_id:
-                        vf.instance.patient = patient
-                vacc_formset.save()
-
-            audit(request, AuditLog.Action.CREATE, patient=patient,
-                  description=f"create visit #{visit.id}")
-            messages.success(
-                request,
-                t("msg.visit_recorded", last=patient.last_name, first=patient.first_name),
-            )
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
+    data = request.POST if request.method == "POST" else None
+    form = VisitForm(data, request_user=request.user)
+    formset = PrescriptionFormSet(data)
+    lab_formset = LabResultFormSet(data)
+    vacc_formset = VaccinationFormSet(data)
+    if request.method == "POST" and all(f.is_valid() for f in (form, formset, lab_formset, vacc_formset)):
+        def rows(fs, first):
+            return [{k: v for k, v in f.cleaned_data.items() if k in f.fields and k not in ("id", "visit", "DELETE", "patient")}
+                    for f in fs.forms if f.cleaned_data.get(first) and not f.cleaned_data.get("DELETE")]
+        payload = {"patient_id": patient.pk, "facility_id": form.cleaned_data["facility"].pk,
+                   "visit_date": form.cleaned_data["visit_date"].isoformat(),
+                   "notes": form.cleaned_data["notes"], "diagnosis": form.cleaned_data["diagnosis"],
+                   "prescriptions": rows(formset, "drug_name"),
+                   "lab_results": rows(lab_formset, "test_name"),
+                   "vaccinations": rows(vacc_formset, "vaccine_name")}
+        result = create_visit_idempotent(request.user, payload, uid)
+        if result["status"] != "error":
+            messages.success(request, t("msg.visit_recorded", last=patient.last_name, first=patient.first_name))
             return redirect("patient_detail", patient_id=patient.id)
-    else:
-        form = VisitForm(request_user=request.user)
-        formset = PrescriptionFormSet()
-        lab_formset = LabResultFormSet()
-        vacc_formset = VaccinationFormSet()
-
-    return render(request, "visits/new.html", {
-        "patient": patient,
-        "form": form,
-        "formset": formset,
-        "lab_formset": lab_formset,
-        "vacc_formset": vacc_formset,
-    })
+        form.add_error(None, t("intake.lab_validation") if "lab_results" in result.get("errors", {}) else "Visit could not be saved; review the submission.")
+    return render(request, "visits/new.html", {"patient": patient, "form": form, "formset": formset,
+                  "lab_formset": lab_formset, "vacc_formset": vacc_formset, "client_uuid": uid, "offline_scope": _offline_scope(request), "nursing_only": bool(active_staff(request.user) and active_staff(request.user).role == "nurse" and not request.user.is_superuser)})
 
 
+@clinical_required
 def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
     from datetime import date as _date
+    from common.permissions import role_allows
+    from django.core.exceptions import PermissionDenied
+    if not role_allows(request.user, "patient"):
+        raise PermissionDenied
     if request.method != "POST":
         messages.error(request, t("msg.consent_via_form"))
         return redirect("patient_detail", patient_id=patient_id)
 
-    patient = get_object_or_404(Patient, pk=patient_id)
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
     if patient.consent_status != Patient.ConsentStatus.GIVEN:
         patient.consent_status = Patient.ConsentStatus.GIVEN
         patient.consent_cannot_reason = ""
@@ -228,9 +244,9 @@ def patient_record_consent(request, patient_id):
     return redirect("patient_detail", patient_id=patient.id)
 
 
-@login_required
+@clinical_required
 def patient_card(request, patient_id):
-    patient = get_object_or_404(Patient, pk=patient_id)
+    patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
     qr_data_uri = _patient_qr_data_uri(patient)
     return render(request, "patients/card.html", {
         "patient": patient,
@@ -307,7 +323,18 @@ from urllib.parse import urlparse
 
 def landing_view(request):
     if request.user.is_authenticated:
-        return redirect("home")
+        if request.user.is_superuser:
+            return redirect("admin_portal:dashboard")
+        from facilities.owner_views import _get_owner
+        if _get_owner(request):
+            return redirect("owner_dashboard")
+        from common.permissions import can_use_clinical_api
+        if can_use_clinical_api(request.user):
+            return redirect("home")
+        from accounts.policy import WORKBENCH_ROLES
+        staff = active_staff(request.user)
+        if staff and staff.role in WORKBENCH_ROLES:
+            return redirect("staff_workbench")
     return render(request, "landing.html")
 
 def staff_chooser(request):
@@ -385,3 +412,14 @@ def offline_patient_page(request):
         },
     }
     return render(request, "offline_patient.html", {"offline_i18n": payload})
+
+from django.contrib.auth.forms import AuthenticationForm
+
+class PilotAuthenticationForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        from accounts.policy import role_enabled
+        from django.core.exceptions import ValidationError
+        staff = getattr(user, "staff_profile", None)
+        if staff and not role_enabled(staff.role):
+            raise ValidationError(t("staff.pilot_reserved"), code="role_reserved")

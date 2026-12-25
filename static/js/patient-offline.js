@@ -30,14 +30,13 @@
   form.addEventListener("submit", function (ev) {
     if (!window.CarnetOutbox || !CarnetOutbox.isAvailable()) return;
     ev.preventDefault();
+    var scope = form.dataset.offlineScope;
+    if (!scope) { window.alert("This form is not bound to an approved offline account. Reload while connected."); return; }
     var payload = buildPayload();
-    var onlinePromise = navigator.onLine
-      ? (window.CarnetSync ? CarnetSync.ping() : Promise.resolve(true))
-      : Promise.resolve(false);
-    onlinePromise.then(function (online) {
-      if (online) { HTMLFormElement.prototype.submit.call(form); return; }
-      return CarnetOutbox.enqueue("patient", payload).then(function () {
+    Promise.resolve().then(function () {
+      return CarnetOutbox.enqueue("patient", payload, form.elements.client_uuid.value, scope).then(function () {
         if (window.CarnetSync) { CarnetSync.refreshChip(); CarnetSync.drain(); }
+        if (!navigator.onLine) window.alert("Saved in encrypted outbox. Reconnect to synchronize. / Enregistré hors ligne.");
         window.location = "/home/?queued=1";
       });
     }).catch(function (e) {

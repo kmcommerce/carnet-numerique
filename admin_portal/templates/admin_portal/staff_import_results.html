@@ -19,7 +19,7 @@
 
 <div class="card">
     <h2>Download results</h2>
-    <p>Each created staff member has a temporary password. Download the CSV to distribute them.</p>
+    <p>Accounts are pending approval. Review and approve each account before sending an invitation.</p>
     <p>
         <a href="/admin-portal/staff/import/download/?data={{ results_csv_b64 }}" class="btn btn-primary">
             ⬇ Download results CSV
@@ -55,7 +55,7 @@
     <h2>Created staff</h2>
     <table class="data-table">
         <thead>
-            <tr><th>Username</th><th>Name</th><th>Facility</th><th>Role</th><th>Temp Password</th></tr>
+            <tr><th>Username</th><th>Name</th><th>Facility</th><th>Role</th><th>Status</th></tr>
         </thead>
         <tbody>
             {% for c in created %}
@@ -64,7 +64,7 @@
                     <td>{{ c.full_name }}</td>
                     <td>{{ c.facility_code }}</td>
                     <td>{{ c.role }}</td>
-                    <td><code>{{ c.temp_password }}</code></td>
+                    <td><code>Pending approval</code></td>
                 </tr>
             {% endfor %}
         </tbody>

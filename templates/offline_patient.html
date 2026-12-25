@@ -30,6 +30,8 @@
   <p class="muted"></p>
 </main>
 {{ offline_i18n|json_script:"carnet-offline-i18n" }}
+<script src="{% static 'js/vault.js' %}"></script>
+<script src="{% static 'js/outbox.js' %}"></script>
 <script src="{% static 'js/read-cache.js' %}"></script>
 <script src="{% static 'js/offline-reader.js' %}"></script>
 </body>

@@ -12,13 +12,13 @@ class LanguageGateTests(TestCase):
         self.client.cookies["django_language"] = "en"
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Your health record")
+        self.assertContains(r, "How would you like to continue?")
 
     def test_root_fr_cookie_renders_french(self):
         self.client.cookies["django_language"] = "fr"
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Votre dossier de santé")
+        self.assertContains(r, "Comment souhaitez-vous continuer ?")
 
     def test_language_select_page_renders(self):
         r = self.client.get("/language/")

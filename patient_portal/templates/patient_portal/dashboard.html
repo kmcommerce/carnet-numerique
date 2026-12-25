@@ -52,14 +52,7 @@
                         <strong>{% tr "patient.diagnosis_label" %}</strong> {{ v.diagnosis }}
                     </div>
                 {% endif %}
-                {% if v.prescriptions.all %}
-                    <div style="margin-top: 8px;" class="small">
-                        <strong>{% tr "patient.medicines_label" %}</strong>
-                        {% for p in v.prescriptions.all %}
-                            {{ p.drug_name }}{% if p.dosage %} ({{ p.dosage }}){% endif %}{% if not forloop.last %}, {% endif %}
-                        {% endfor %}
-                    </div>
-                {% endif %}
+
             </div>
         {% endfor %}
     {% else %}
@@ -92,6 +85,7 @@
     {% endif %}
 </div>
 
+{% include "partials/lab_results.html" %}
 <div class="card">
     <h2>{% tr "patient.vaccinations_heading" %} <span class="muted">({{ vaccinations|length }})</span></h2>
     {% if vaccinations %}

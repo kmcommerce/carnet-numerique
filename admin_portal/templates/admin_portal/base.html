@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Admin — Carnet Numérique{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=9">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=10">
     <style>
         body { background: #f4f5f7; margin: 0; }
         .admin-shell {
@@ -238,11 +238,13 @@
     </style>
 </head>
 <body>
+{% if IS_STAGING %}<div role="status" style="background:#ffdb70;color:#291b00;padding:10px;text-align:center;font-weight:bold">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
     <div class="admin-shell">
         <aside class="admin-sidebar">
             <a href="/admin-portal/" class="brand">⚙️ Carnet Admin</a>
             <nav>
                 <a href="/admin-portal/" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
+                <a href="{% url 'admin_portal:owner_list' %}">Facility owners</a>
                 <a href="/admin-portal/staff/" class="{% if request.resolver_match.url_name == 'staff_list' %}active{% endif %}">👥 Staff</a>
                 <a href="/admin-portal/patients/" class="{% if request.resolver_match.url_name == 'admin_patients_list' %}active{% endif %}">👤 Patients</a>
                 <a href="/admin-portal/facilities/" class="{% if request.resolver_match.url_name == 'facility_list' %}active{% endif %}">🏥 Facilities</a>

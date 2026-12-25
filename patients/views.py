@@ -7,6 +7,8 @@ from django.db.models import Q
 
 from .models import Patient
 from common.idempotency import extract_client_uuid
+from common.permissions import ClinicalStaffPermission, patient_queryset, visit_queryset, vaccination_queryset
+from patients.services import create_patient_idempotent
 from .serializers import PatientSerializer
 
 
@@ -24,10 +26,11 @@ class PatientViewSet(viewsets.ModelViewSet):
 
     queryset = Patient.objects.all().order_by("last_name", "first_name")
     serializer_class = PatientSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, ClinicalStaffPermission]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = patient_queryset(self.request.user)
         q = (self.request.query_params.get("q") or "").strip()
         if not q:
             return qs
@@ -61,38 +64,15 @@ class PatientViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(qs, many=True).data)
 
     def create(self, request, *args, **kwargs):
-        data = request.data
-        missing = [f for f in ("first_name", "last_name") if not str(data.get(f, "")).strip()]
-        if missing:
-            return Response(
-                {"detail": f"Missing required fields: {', '.join(missing)}"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        consent_given = data.get("consent_given")
-        if isinstance(consent_given, str):
-            consent_given = consent_given.strip().lower() in ("1", "true", "yes", "on")
-        if not consent_given:
-            return Response(
-                {"detail": "Patient consent must be recorded before registration (consent_given=true)."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        client_uuid = extract_client_uuid(request)
-        if client_uuid is not None:
-            existing = Patient.objects.filter(client_uuid=client_uuid).first()
-            if existing is not None:
-                serializer = self.get_serializer(existing)
-                return Response(
-                    serializer.data,
-                    status=status.HTTP_200_OK,
-                    headers={"X-Idempotent-Replay": "true"},
-                )
-
-        serializer = self.get_serializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save(client_uuid=client_uuid)
-        headers = self.get_success_headers(serializer.data)
-        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
-
+        data = request.data.dict() if hasattr(request.data, "dict") else dict(request.data)
+        if data.pop("consent_given", None) in (True, "true", "1", "on"):
+            data["consent_status"] = "given"
+        result = create_patient_idempotent(request.user, data, extract_client_uuid(request))
+        if result["status"] == "error":
+            return Response(result["errors"], status=result.get("http_status", 400))
+        replay = result["status"] == "replayed"
+        return Response(self.get_serializer(result["patient"]).data, status=200 if replay else 201,
+                        headers={"X-Idempotent-Replay": "true"} if replay else {})
 
     @action(detail=True, methods=["get"], url_path="snapshot")
     def snapshot(self, request, pk=None):
@@ -102,14 +82,17 @@ class PatientViewSet(viewsets.ModelViewSet):
         from vaccinations.models import Vaccination
 
         patient = self.get_object()
+        from audit.models import AuditLog
+        from audit.utils import audit
+        audit(request, AuditLog.Action.VIEW, patient=patient, description="patient snapshot")
         visits = (
-            Visit.objects.filter(patient=patient)
+            visit_queryset(request.user).filter(patient=patient)
             .select_related("facility", "staff")
             .prefetch_related("prescriptions", "lab_results")
             .order_by("-visit_date")[:30]
         )
         vaccinations = (
-            Vaccination.objects.filter(patient=patient)
+            vaccination_queryset(request.user).filter(patient=patient)
             .order_by("-date_given")
             .values("id", "vaccine_name", "date_given", "dose_number")
         )

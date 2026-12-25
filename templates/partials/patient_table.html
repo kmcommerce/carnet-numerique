@@ -1,46 +1,15 @@
 {% load i18n_extras %}
-<table class="data-table">
-    <thead>
-        <tr>
-            <th>{% tr "table.patient_code" %}</th>
-            <th>{% tr "table.name" %}</th>
-            <th>{% tr "table.phone" %}</th>
-            <th>{% tr "table.dob" %}</th>
-            <th>{% tr "table.region" %}</th>
-            <th>{% tr "table.consent" %}</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for p in patients %}
-            <tr>
-                <td>
-                    <code>{{ p.patient_code }}</code>
-                    {% if p.is_test_data %}<span class="badge badge-test" title="{% tr 'table.test_title' %}">{% tr "table.test" %}</span>{% endif %}
-                </td>
-                <td>
-                    <div class="name-cell">
-                        <span class="avatar">{{ p.last_name|first|upper }}{{ p.first_name|first|upper }}</span>
-                        {{ p.last_name }} {{ p.first_name }}
-                    </div>
-                </td>
-                <td>{% if p.phone_display %}{{ p.phone_display }}{% else %}—{% endif %}</td>
-                <td>{% if p.date_of_birth %}{{ p.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</td>
-                <td>{% tr_choice "region" p.region "—" %}</td>
-                <td>
-                    {% if p.consent_status == "given" %}
-                        <span class="badge badge-ok">{% tr "table.consent_ok" %}</span>
-                    {% elif p.consent_status == "declined" %}
-                        <span class="badge badge-declined">{% tr "table.consent_declined" %}</span>
-                    {% else %}
-                        <span class="badge badge-warning">{% tr "table.consent_pending" %}</span>
-                    {% endif %}
-                </td>
-                <td style="white-space:nowrap">
-                    <a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">{% tr "table.open" %}</a>
-                    <a href="/patient/" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" title="{% tr 'table.portal_title' %} {{ p.patient_code }})">{% tr "table.portal" %}</a>
-                </td>
-            </tr>
-        {% endfor %}
-    </tbody>
+<div class="table-scroll">
+<table class="dashboard-table patient-list">
+  <thead><tr><th>{% tr "table.name" %}</th><th>{% tr "table.patient_code" %}</th><th>{% tr "table.dob" %}</th><th>{% tr "table.consent" %}</th><th></th></tr></thead>
+  <tbody>{% for p in patients %}
+    <tr>
+      <td><strong>{{ p.first_name }} {{ p.last_name }}</strong>{% if p.is_test_data %} <span class="badge badge-test">{% tr "table.test" %}</span>{% endif %}</td>
+      <td><code>{{ p.patient_code }}</code></td>
+      <td>{{ p.date_of_birth|date:"Y-m-d"|default:"—" }}</td>
+      <td>{% if p.consent_status == "given" %}<span class="badge badge-ok">{% tr "table.consent_ok" %}</span>{% elif p.consent_status == "declined" %}<span class="badge badge-declined">{% tr "table.consent_declined" %}</span>{% else %}<span class="badge status-wait">{% tr "table.consent_pending" %}</span>{% endif %}</td>
+      <td><a href="{% url 'patient_detail' p.id %}" class="btn btn-secondary btn-sm">{% tr "table.open" %}</a></td>
+    </tr>
+  {% endfor %}</tbody>
 </table>
+</div>

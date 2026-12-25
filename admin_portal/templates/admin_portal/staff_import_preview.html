@@ -40,7 +40,7 @@
 {% if valid_count %}
     <div class="card">
         <h2>Confirm import</h2>
-        <p>{{ valid_count }} staff will be created with temporary passwords.</p>
+        <p>{{ valid_count }} staff will be created pending approval and invitation.</p>
         <form method="post" action="/admin-portal/staff/import/confirm/">
             {% csrf_token %}
             <input type="hidden" name="rows_json" value="{{ rows_json }}">

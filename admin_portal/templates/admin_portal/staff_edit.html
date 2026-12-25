@@ -34,7 +34,8 @@
         </div>
         <div class="field">
             <label>Role</label>
-            <select name="role">
+            <select name="role" required>
+                <option value="" {% if not current_role_enabled %}selected{% endif %} disabled>Choose an available role</option>
                 {% for code, label in roles %}
                     <option value="{{ code }}" {% if staff and staff.role == code %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
@@ -42,6 +43,10 @@
         </div>
     </div>
 
+    {% if staff %}
+    <label>Professional registration / license number<input name="credential_number" maxlength="120" value="{{ staff.credential_number }}"></label>
+    <label>Issuing professional authority<input name="credential_authority" maxlength="200" value="{{ staff.credential_authority }}"></label>
+    {% endif %}
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save changes</button>
         <a href="/admin-portal/staff/" class="btn btn-secondary">Cancel</a>

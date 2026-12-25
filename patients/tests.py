@@ -33,6 +33,12 @@ class ConsentApiTests(APITestCase):
             username="api-tester", password="x", is_staff=True
         )
 
+        from accounts.models import Staff
+        from facilities.models import Facility
+        from django.utils import timezone
+        clinic = Facility.objects.create(name="Test clinic", code="CONSENT", is_active=True, approved_at=timezone.now())
+        Staff.objects.create(user=self.user, facility=clinic)
+
     def test_consent_true_sets_given_and_date(self):
         self.client.force_authenticate(self.user)
         r = self.client.post("/api/v1/patients/", {

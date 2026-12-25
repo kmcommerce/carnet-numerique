@@ -1,60 +1,40 @@
+{% extends "portal_base.html" %}
 {% load i18n_extras %}
-<!doctype html>
-<html lang="{{ LANGUAGE_CODE|default:'en' }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% tr "staff.owner_title" %} · Carnet Numérique</title>
-<style>
-  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
-  main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
-  h1{font-size:26px;margin:0 0 4px}
-  .lede{color:#4B5F59;margin:0 0 20px}
-  fieldset{border:1px solid #DCE5E1;border-radius:12px;background:#fff;padding:16px;margin:0 0 16px}
-  legend{font-weight:600;padding:0 8px}
-  label{display:block;font-size:14px;margin:12px 0 4px;color:#0E1F1A}
-  input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #DCE5E1;
-    border-radius:8px;font-size:16px;box-sizing:border-box;background:#fff}
-  input:focus{outline:2px solid #0E1F1A;outline-offset:1px}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .err{background:#FEE4E2;color:#B42318;border:1px solid #F5B5AE;border-radius:8px;padding:10px 12px;margin:0 0 12px}
-  button{min-height:48px;width:100%;padding:12px;border:0;border-radius:10px;background:#0B6E5B;
-    color:#fff;font-size:16px;font-weight:600;cursor:pointer}
-  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:12px;
-    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
-  @media (max-width:520px){.row{grid-template-columns:1fr}}
-</style>
-</head>
-<body>
-<main>
-  <a class="back" href="/staff/">{% tr "staff.back" %}</a>
-  <h1>{% tr "owner.register_title" %}</h1>
-  <p class="lede">{% tr "owner.register_lede" %}</p>
+{% block title %}{% tr "staff.owner_title" %} · Carnet Numérique{% endblock %}
+{% block main_class %}form-main structured-form{% endblock %}
+{% block content %}
+
+  {% if additional %}<a class="back-link" href="{% url 'owner_dashboard' %}">← {% tr "owner.facility_list" %}</a>{% else %}<a class="back-link" href="{% url 'owner_login' %}">{% tr "owner.sign_in_existing" %}</a>{% endif %}
+  <h1>{% if additional %}{% tr "owner.register_title" %}{% else %}{% tr "owner.profile_title" %}{% endif %}</h1>
+  <p class="lede">{% if additional %}{% tr "owner.register_lede" %}{% else %}{% tr "owner.profile_lede" %}{% endif %}</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
-    <fieldset>
+    {% if not additional %}<fieldset>
       <legend>{% tr "owner.account_legend" %}</legend>
       <label>{% tr "owner.full_name" %}<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
       <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
-      <label>{% tr "owner.phone" %}<input name="phone" value="{{ data.phone|default:'' }}"></label>
-      <label>{% tr "owner.password" %}<input name="password" type="password" minlength="8" required></label>
-    </fieldset>
+      <label>{% tr "owner.phone" %}<input name="phone" maxlength="40" value="{{ data.phone|default:'' }}" required></label>
+      <label>{% tr "owner.password" %}<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>{% tr "owner.city" %}<input name="city" maxlength="120" value="{{ data.city|default:'' }}" required></label>
+    </fieldset>{% else %}
     <fieldset>
       <legend>{% tr "owner.facility_legend" %}</legend>
-      <label>{% tr "owner.facility_name" %}<input name="facility_name" value="{{ data.facility_name|default:'' }}" required></label>
-      <label>{% tr "owner.facility_phone" %}<input name="facility_phone" value="{{ data.facility_phone|default:'' }}"></label>
+      <label>{% tr "owner.facility_name" %}<input maxlength="200" name="facility_name" value="{{ data.facility_name|default:'' }}" required></label>
+      <label>{% tr "owner.facility_phone" %}<input maxlength="40" name="facility_phone" value="{{ data.facility_phone|default:'' }}"></label>
       <div class="row">
-        <label>{% tr "owner.quartier" %}<input name="quartier" value="{{ data.quartier|default:'' }}"></label>
-        <label>{% tr "owner.city" %}<input name="city" value="{{ data.city|default:'' }}"></label>
+        <label>{% tr "owner.quartier" %}<input maxlength="120" name="quartier" value="{{ data.quartier|default:'' }}"></label>
+        <label>{% tr "owner.city" %}<input maxlength="120" name="city" value="{{ data.city|default:'' }}"></label>
       </div>
       <div class="row">
-        <label>{% tr "owner.region" %}<input name="region" value="{{ data.region|default:'' }}"></label>
-        <label>{% tr "owner.landmark" %}<input name="landmark" value="{{ data.landmark|default:'' }}"></label>
+        <label>{% tr "owner.region" %}<select name="region"><option value="">—</option>{% for code,label in regions %}<option value="{{ code }}" {% if data.region == code %}selected{% endif %}>{% tr_choice "region" code label %}</option>{% endfor %}</select></label>
+        <label>{% tr "owner.landmark" %}<input maxlength="200" name="landmark" value="{{ data.landmark|default:'' }}"></label>
       </div>
-    </fieldset>
+      <label>{% tr "owner.authorization_number" %}<input maxlength="120" name="authorization_reference" value="{{ data.authorization_reference|default:'' }}" required></label>
+      <label>{% tr "owner.authorization_authority" %}<input maxlength="200" name="authorization_authority" value="{{ data.authorization_authority|default:'' }}" required></label>
+    </fieldset>{% endif %}
     <button type="submit">{% tr "owner.submit" %}</button>
   </form>
-</main>
-</body>
-</html>
+
+
+{% endblock %}

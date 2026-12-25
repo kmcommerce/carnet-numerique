@@ -49,6 +49,8 @@
         </div>
     </div>
 
+    <label>Authorization reference<input name="authorization_reference" maxlength="120" value="{{ facility.authorization_reference }}"></label>
+    <label>Issuing authority<input name="authorization_authority" maxlength="200" value="{{ facility.authorization_authority }}"></label>
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save changes</button>
         <a href="/admin-portal/facilities/" class="btn btn-secondary">Cancel</a>

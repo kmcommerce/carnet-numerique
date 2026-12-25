@@ -1,4 +1,5 @@
 {% extends "admin_portal/base.html" %}
+{% load i18n_extras %}
 {% block title %}Facilities — Admin{% endblock %}
 {% block content %}
 
@@ -25,6 +26,7 @@
                 <option value="">All statuses</option>
                 <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active only</option>
                 <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Pending approval only</option>
+                <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>{% tr "owner.facility_suspended" %}</option>
             </select>
         </div>
         <button type="submit" class="btn btn-primary">Apply</button>
@@ -51,13 +53,16 @@
                     <td>
                         <strong>{{ f.name }}</strong><br>
                         <code class="small">{{ f.code }}</code>
+                        {% if f.authorization_reference %}<br>{{ f.authorization_authority }} · {{ f.authorization_reference }}{% endif %}
+                        {% if f.additional_owner %}<br><span class="muted small">{% tr "owner.submitted_by" %}: {{ f.additional_owner.get_full_name|default:f.additional_owner.username }}</span>{% endif %}
                     </td>
                     <td>{{ f.get_region_display|default:"—" }}</td>
                     <td>{{ f.patient_count }}</td>
                     <td>{{ f.visit_count }}</td>
                     <td>
-                        {% if f.is_active %}
+                        {% if f.is_active and f.approved_at %}
                             <span class="badge badge-ok">✓ Active</span>
+                        {% elif f.approved_at %}<span class="badge badge-declined">{% tr "owner.facility_suspended" %}</span>
                         {% else %}
                             <span class="badge badge-warning">⚠ Pending</span>
                         {% endif %}
@@ -73,13 +78,15 @@
                     <td style="text-align: right; white-space: nowrap;">
                         <a href="/admin-portal/facilities/{{ f.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
                         {% if f.is_active %}
-                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ f.name }}? Staff will not be able to record visits here.');">
+                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ f.name|escapejs }}? Staff will not be able to record visits here.');">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--danger);">Deactivate</button>
                             </form>
                         {% else %}
                             <form method="post" action="/admin-portal/facilities/{{ f.id }}/approve/" style="display: inline;">
                                 {% csrf_token %}
+                                <label><input type="checkbox" name="verified" value="yes" required> Authorization checked</label>
+                                <input name="verification_reference" placeholder="Review reference" maxlength="200" required>
                                 <button type="submit" class="btn btn-primary btn-sm">Approve</button>
                             </form>
                         {% endif %}

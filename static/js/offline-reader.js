@@ -128,7 +128,7 @@
         }
         if (v.lab_results && v.lab_results.length) {
           var labsList = v.lab_results.map(function (l) {
-            return l.test_name + (l.result_value ? ": " + l.result_value : "");
+            return l.test_name + (l.result_value ? ": " + l.result_value : "") + (l.unit ? " " + l.unit : "") + (l.reported_source ? " — Source: " + l.reported_source : "");
           }).join(", ");
           item.appendChild(node("div", T("offline.reader.labs", { list: labsList }), "small"));
         }
@@ -172,6 +172,7 @@
       window.CarnetCache ? CarnetCache.listPatients() : [],
       window.CarnetCache ? CarnetCache.getRecentList() : []
     ]).then(function (res) {
+      CarnetVault.current();
       var fromPatients = res[0] || [];
       var fromRecent = res[1] || [];
       var seen = {};
@@ -214,6 +215,15 @@
     });
   }
 
+  function lockIfExpired() {
+    try { CarnetVault.current(); } catch (_) {
+      root.replaceChildren(node("p", T("offline.reader.cannot_read"), "muted"));
+    }
+  }
+  window.addEventListener("storage", lockIfExpired);
+  document.addEventListener("visibilitychange", lockIfExpired);
+  setInterval(lockIfExpired, 5000);
+
   // Replace the initial "Loading…" placeholder text with localized text.
   var initial = root.firstChild;
   if (initial && initial.classList && initial.classList.contains("muted")) {
@@ -225,6 +235,7 @@
     var id = Number(m[1]);
     if (window.CarnetCache) {
       CarnetCache.getPatient(id).then(function (rec) {
+        CarnetVault.current();
         if (rec) renderPatient(rec); else renderMissing(id);
       }).catch(function () { renderMissing(id); });
     } else {

@@ -24,6 +24,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      CARNET_ENV: test
       DJANGO_SECRET_KEY: ci-secret-key-not-for-production
       DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
@@ -45,4 +46,9 @@ jobs:
       - name: Django checks
         run: python manage.py check
       - name: Run tests
-        run: python manage.py test common.tests facilities.tests patients.tests common.test_backup common.test_translations -v 1
+        run: python manage.py test -v 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Offline sync JavaScript tests
+        run: node --test tests/*.test.js

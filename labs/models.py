@@ -15,6 +15,7 @@ class LabResult(models.Model):
     unit = models.CharField(max_length=40, blank=True)
     result_date = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    reported_source = models.CharField(max_length=200, blank=True, help_text="Source of an existing reported result; not independent laboratory verification.")
     client_uuid = models.UUIDField(
         null=True,
         blank=True,

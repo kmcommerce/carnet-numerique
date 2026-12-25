@@ -7,7 +7,7 @@ class VaccinationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Vaccination
         fields = (
-            "id", "patient_id", "vaccine_name", "date_given",
+            "id", "patient_id", "visit_id", "vaccine_name", "date_given",
             "dose_number", "notes", "is_test_data", "created_at",
         )
         read_only_fields = ("id", "created_at")
@@ -16,5 +16,5 @@ class VaccinationSerializer(serializers.ModelSerializer):
 class VaccinationWriteSerializer(serializers.Serializer):
     vaccine_name = serializers.CharField(max_length=200)
     date_given = serializers.DateField()
-    dose_number = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    dose_number = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=32767)
     notes = serializers.CharField(allow_blank=True, default="")

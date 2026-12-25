@@ -26,3 +26,8 @@ db.sqlite3
 Thumbs.db
 .vscode/
 .idea/
+
+# Staging-only dumps and credentials
+/staging-backups/
+*.dump
+*.sql.gz

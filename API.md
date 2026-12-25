@@ -390,7 +390,7 @@ BASE="https://carnetnumerique.com/api/v1"
 # 1. Staff logs in (mobile app: nurse)
 TOKENS=$(curl -s -X POST "$BASE/token/" \
   -H "Content-Type: application/json" \
-  -d '{"username":"demo.nurse.yde","password":"DemoPass123"}')
+  -d '{"username":"demo.nurse.yde","password":"YOUR_INDIVIDUAL_TEST_PASSWORD"}')
 ACCESS=$(echo "$TOKENS" | python -c "import sys,json; print(json.load(sys.stdin)['access'])")
 
 # 2. Search for patient by name
@@ -434,3 +434,54 @@ Changelog
 v1.0 (December 2026) — Initial API with JWT auth, patients, visits, patient portal auth, reports
 
 For questions about the API, see the full Django code at https://github.com/kmcommerce/carnet-numerique
+
+## Offline batch sync: independent clinical items
+
+`POST /api/v1/sync/` accepts authenticated active clinical staff (or an active
+superuser). Each request accepts at most 100 items. Each item contains a
+client-generated UUID, a type, and a payload. Supported types are `patient`,
+`visit`, `lab_result`, `prescription`, and `vaccination`. Existing nested
+visit payloads remain supported.
+
+For independent clinical items use an existing server-side visit ID. For
+vaccinations an optional patient ID must match the visit's patient.
+Standalone vaccinations without an encounter are not supported by this sync
+path until their ownership and authorization policy is established.
+
+Illustrative request (synthetic data only):
+
+```json
+{
+  "items": [
+    {
+      "type": "lab_result",
+      "client_uuid": "5685386f-1c25-4de4-aa42-d9cb50288251",
+      "payload": {"visit_id": 42, "test_name": "Example test", "result_value": "5"}
+    },
+    {
+      "type": "prescription",
+      "client_uuid": "893a87fa-432b-4701-9b3a-987154e23628",
+      "payload": {"visit_id": 42, "drug_name": "Example drug"}
+    },
+    {
+      "type": "vaccination",
+      "client_uuid": "4f811faf-1cf8-4e39-95cb-94d39271b781",
+      "payload": {"visit_id": 42, "vaccine_name": "Example vaccine", "date_given": "2026-01-01"}
+    }
+  ]
+}
+```
+
+A normal HTTP 200 response contains per-item results: `created`, `replayed`
+or `error`. Only remove queued records after a matching positive
+acknowledgment. Reuse the same UUID when retrying unchanged data after an
+interruption. For independent clinical items, reuse with different data
+returns an error rather than overwriting a record. Do not submit the same
+clinical line both as a nested visit entry and as an independent item. Failed
+items require review; do not silently retry with a newly generated UUID.
+
+## Critical hardening contract
+
+Patient and visit read/write requests require active clinical staff and scoped patient access; platform reports require superuser. Direct patient and visit writes and the five batch kinds use an actor-, scope- and request-bound UUID receipt. A changed payload or a different actor using the same UUID is rejected (direct API HTTP 409; batch item status error). Existing legacy UUIDs require reconciliation. Use the exact payload when retrying. For offline parent records send the parent first and use patient_client_uuid or visit_client_uuid instead of a numeric ID on the dependent record. The managed-device lease endpoint is opt-in and session-authenticated; offline batch clients send X-Carnet-Scope with their lease scope. Patient portal login requires OTP verification and password reset revokes old patient tokens. See CRITICAL_HARDENING.md.
+
+Signup returns a challenge UUID; provide it with phone and otp when calling /api/v1/patients/auth/verify-otp/. Offline device enrollment is requested through /offline-device/ and approved by a platform administrator. The lease and scope are valid only for the individually approved browser enrollment.

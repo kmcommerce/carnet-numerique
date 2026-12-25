@@ -87,7 +87,7 @@ PrescriptionFormSet = inlineformset_factory(
 class LabResultForm(forms.ModelForm):
     class Meta:
         model = LabResult
-        fields = ("test_name", "result_value", "unit", "result_date", "notes")
+        fields = ("test_name", "result_value", "unit", "result_date", "reported_source", "notes")
         widgets = {
             "test_name": forms.TextInput(attrs={"placeholder": "e.g. 'Hemoglobin'"}),
             "result_value": forms.TextInput(attrs={"placeholder": "e.g. '12.5'"}),

@@ -1,34 +1,15 @@
+{% extends "portal_base.html" %}
 {% load i18n_extras %}
-<!doctype html>
-<html lang="{{ LANGUAGE_CODE|default:'en' }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% tr "owner.personnel_new_title" %} · {{ facility.name }}</title>
-<style>
-  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
-  main{max-width:520px;margin:0 auto;padding:24px 20px 64px}
-  h1{font-size:24px;margin:0 0 4px}
-  .lede{color:#4B5F59;margin:0 0 16px}
-  form{background:#fff;border:1px solid #DCE5E1;border-radius:12px;padding:16px}
-  label{display:block;font-size:14px;margin:12px 0 4px}
-  input,select{width:100%;min-height:44px;padding:10px 12px;border:1px solid #DCE5E1;
-    border-radius:8px;font-size:16px;box-sizing:border-box;background:#fff}
-  input:focus,select:focus{outline:2px solid #0E1F1A;outline-offset:1px}
-  .err{background:#FEE4E2;color:#B42318;border:1px solid #F5B5AE;border-radius:8px;padding:10px 12px;margin:0 0 12px}
-  button{min-height:48px;width:100%;padding:12px;border:0;border-radius:10px;background:#0B6E5B;
-    color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:16px}
-  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:12px;
-    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
-</style>
-</head>
-<body>
-<main>
-  <a class="back" href="{% url 'owner_dashboard' %}">← {% tr "owner.dashboard_personnel" %}</a>
+{% block title %}{% tr "owner.personnel_new_title" %} · {{ facility.name }}{% endblock %}
+{% block main_class %}form-main structured-form{% endblock %}
+{% block content %}
+<p class="muted small">{% tr "staff.pilot_roles_help" %}</p>
+  <a class="back" href="{% url 'owner_dashboard' %}?facility={{ facility.id }}">← {% tr "owner.dashboard_personnel" %}</a>
   <h1>{% tr "owner.personnel_new_title" %}</h1>
   <p class="lede">{{ facility.name }} ({{ facility.code }})</p>
   {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-  <form method="post" novalidate>
+  <p class="alert alert-warning">{% tr "owner.staff_help" %}</p>
+  <form method="post" action="{% url 'owner_personnel_new' %}?facility={{ facility.id }}" novalidate>
     {% csrf_token %}
     <label>{% tr "owner.full_name" %}<input name="full_name" value="{{ data.full_name|default:'' }}" required></label>
     <label>{% tr "owner.email" %}<input name="email" type="email" value="{{ data.email|default:'' }}" required></label>
@@ -37,9 +18,11 @@
         {% for k, label in roles %}<option value="{{ k }}" {% if data.role == k %}selected{% endif %}>{% tr_choice "staff_role" k label %}</option>{% endfor %}
       </select>
     </label>
-    <label>{% tr "owner.personnel_new_password" %}<input name="password" type="password" minlength="8" required></label>
-    <button type="submit">{% tr "owner.personnel_new_submit" %}</button>
+    <label>{% tr "owner.credential_number" %}<input name="credential_number" maxlength="120" value="{{ data.credential_number|default:'' }}"></label>
+    <label>{% tr "owner.credential_authority" %}<input name="credential_authority" maxlength="200" value="{{ data.credential_authority|default:'' }}"></label>
+    <p>{% tr "owner.invitation_help" %}</p>
+    <button type="submit">{% tr "owner.submit" %}</button>
   </form>
-</main>
-</body>
-</html>
+
+
+{% endblock %}

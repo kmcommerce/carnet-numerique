@@ -2,7 +2,7 @@ import secrets
 import uuid
 from datetime import date
 
-from django.db import models
+from django.db import models, transaction
 from django.contrib.auth.hashers import make_password, check_password
 from django.utils import timezone
 import uuid
@@ -114,6 +114,16 @@ class Patient(models.Model):
     portal_otp_hash = models.CharField(max_length=128, blank=True, help_text="Hashed OTP for verification")
     portal_otp_expires_at = models.DateTimeField(null=True, blank=True, help_text="Expiration time for OTP")
 
+    portal_verified_at = models.DateTimeField(null=True, blank=True)
+    portal_otp_challenge = models.UUIDField(null=True, blank=True)
+    portal_otp_purpose = models.CharField(max_length=10, blank=True)
+    portal_otp_attempts = models.PositiveSmallIntegerField(default=0)
+    portal_otp_sent_at = models.DateTimeField(null=True, blank=True)
+    portal_pending_password = models.CharField(max_length=128, blank=True)
+    portal_otp_window_at = models.DateTimeField(null=True, blank=True)
+    portal_otp_window_count = models.PositiveSmallIntegerField(default=0)
+    portal_auth_version = models.PositiveIntegerField(default=0)
+
     class Meta:
         ordering = ["last_name", "first_name"]
         indexes = [
@@ -146,22 +156,72 @@ class Patient(models.Model):
     def check_portal_password(self, raw_password):
         return check_password(raw_password, self.portal_password_hash)
 
-    def generate_otp(self):
-        """Generate a 6-digit OTP, save its hash, and return the plaintext OTP."""
-        import secrets
-        plain_otp = f"{secrets.randbelow(900000) + 100000}"
-        self.portal_otp_hash = make_password(plain_otp)
-        self.portal_otp_expires_at = timezone.now() + timezone.timedelta(minutes=10)
-        self.save(update_fields=["portal_otp_hash", "portal_otp_expires_at"])
-        return plain_otp
+    def generate_otp(self, purpose="signup", password=None, challenge=None):
+        """Issue one purpose-bound challenge, with a one-minute resend cooldown."""
+        with transaction.atomic():
+            row = Patient.objects.select_for_update().get(pk=self.pk)
+            now = timezone.now()
+            if purpose not in ("signup", "reset") or (purpose == "signup" and row.portal_verified_at):
+                return None
+            if row.portal_otp_sent_at and now - row.portal_otp_sent_at < timezone.timedelta(seconds=60):
+                return None
+            if not row.portal_otp_window_at or now - row.portal_otp_window_at >= timezone.timedelta(hours=1):
+                row.portal_otp_window_at = now
+                row.portal_otp_window_count = 0
+            if row.portal_otp_window_count >= 5:
+                return None
+            row.portal_otp_window_count += 1
+            if purpose == "signup" and password is None and (
+                    not challenge or str(row.portal_otp_challenge) != str(challenge)):
+                return None
+            if purpose == "signup" and password is not None:
+                row.portal_pending_password = make_password(password)
+            if purpose == "signup" and not row.portal_pending_password:
+                return None
+            plain = f"{secrets.randbelow(900000) + 100000}"
+            row.portal_otp_challenge = uuid.uuid4()
+            row.portal_otp_hash = make_password(plain)
+            row.portal_otp_expires_at = now + timezone.timedelta(minutes=10)
+            row.portal_otp_sent_at = now
+            row.portal_otp_purpose = purpose
+            row.portal_otp_attempts = 0
+            row.save(update_fields=["portal_otp_hash", "portal_otp_expires_at", "portal_otp_sent_at",
+                                    "portal_otp_purpose", "portal_otp_attempts", "portal_pending_password", "portal_otp_challenge",
+                                    "portal_otp_window_at", "portal_otp_window_count"])
+            self.portal_otp_challenge = row.portal_otp_challenge
+            return plain
 
-    def verify_otp(self, plain_otp):
-        """Check if the OTP is valid and not expired."""
-        if not self.portal_otp_hash or not self.portal_otp_expires_at:
-            return False
-        if timezone.now() > self.portal_otp_expires_at:
-            return False
-        return check_password(plain_otp, self.portal_otp_hash)
+    def verify_otp(self, plain_otp, purpose="signup", password=None, challenge=None):
+        """Consume exactly once; commit failed guesses and invalidate old credentials."""
+        with transaction.atomic():
+            row = Patient.objects.select_for_update().get(pk=self.pk)
+            if (not row.portal_otp_hash or not row.portal_otp_expires_at
+                    or timezone.now() >= row.portal_otp_expires_at
+                    or row.portal_otp_purpose != purpose or row.portal_otp_attempts >= 5
+                    or (purpose == "signup" and challenge is not None and str(row.portal_otp_challenge) != str(challenge))):
+                return False
+            row.portal_otp_attempts += 1
+            if not check_password(plain_otp, row.portal_otp_hash):
+                row.save(update_fields=["portal_otp_attempts"])
+                return False
+            if purpose == "signup":
+                if not row.portal_pending_password or row.portal_verified_at:
+                    return False
+                row.portal_password_hash = row.portal_pending_password
+            elif purpose == "reset" and password:
+                row.portal_password_hash = make_password(password)
+            else:
+                return False
+            row.portal_verified_at = timezone.now()
+            row.portal_auth_version += 1
+            row.portal_pending_password = row.portal_otp_hash = row.portal_otp_purpose = ""
+            row.portal_otp_expires_at = None
+            row.portal_otp_challenge = None
+            row.save(update_fields=["portal_password_hash", "portal_verified_at", "portal_auth_version",
+                                    "portal_pending_password", "portal_otp_hash", "portal_otp_purpose",
+                                    "portal_otp_expires_at", "portal_otp_attempts", "portal_otp_challenge"])
+        self.refresh_from_db()
+        return True
 
     @property
     def consent_given(self):
@@ -193,3 +253,15 @@ class Patient(models.Model):
 
     def __str__(self):
         return f"{self.patient_code} — {self.last_name} {self.first_name}"
+
+
+class PatientAccess(models.Model):
+    """Explicit facility care relationship; history sharing is separately authorized."""
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="access_grants")
+    facility = models.ForeignKey("facilities.Facility", on_delete=models.PROTECT)
+    share_history = models.BooleanField(default=False)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["patient", "facility"], name="unique_patient_facility_access")]

@@ -1,9 +1,12 @@
+from common.idempotency import receipt
 from django.db import IntegrityError, transaction
 
 from .forms import PatientForm
-from .models import Patient
+from .models import Patient, PatientAccess
+from common.permissions import role_allows, active_staff, test_mode, registration_queryset
 
 
+@receipt("patient", Patient)
 def create_patient_idempotent(user, payload, client_uuid=None):
     """
     Create a Patient idempotently from an offline outbox payload.
@@ -11,8 +14,10 @@ def create_patient_idempotent(user, payload, client_uuid=None):
     Returns:
         {"status": "created"|"replayed"|"error", "patient": Patient|None, "errors": dict|None}
     """
+    if not role_allows(user, "patient"):
+        return {"status": "error", "patient": None, "errors": {"_": ["Clinical access required."]}}
     if client_uuid is not None:
-        existing = Patient.objects.filter(client_uuid=client_uuid).first()
+        existing = registration_queryset(user).filter(client_uuid=client_uuid).first()
         if existing:
             return {"status": "replayed", "patient": existing, "errors": None}
 
@@ -30,9 +35,13 @@ def create_patient_idempotent(user, payload, client_uuid=None):
                         patient.is_test_data = True
                 except Exception:
                     pass
+            patient.is_test_data = test_mode(user)
             patient.save()
+            staff = active_staff(user)
+            if staff:
+                PatientAccess.objects.create(patient=patient, facility=staff.facility)
     except IntegrityError:
-        existing = Patient.objects.filter(client_uuid=client_uuid).first()
+        existing = registration_queryset(user).filter(client_uuid=client_uuid).first()
         if existing:
             return {"status": "replayed", "patient": existing, "errors": None}
         return {"status": "error", "patient": None,

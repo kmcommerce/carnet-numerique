@@ -3,6 +3,9 @@ from django.contrib.auth import get_user_model
 from django.shortcuts import render, redirect
 from facilities.models import Facility
 from accounts.models import Staff
+from common.permissions import test_mode, active_staff
+from accounts.policy import WORKBENCH_ROLES
+from common.i18n import t
 
 User = get_user_model()
 
@@ -46,9 +49,9 @@ def personnel_login(request):
         password = d.get("password", "")
         errors = []
 
-        facility = Facility.objects.filter(pk=facility_id).first() if facility_id else None
+        facility = Facility.objects.filter(pk=facility_id).first() if facility_id.isdecimal() and len(facility_id) <= 10 else None
         if facility is None:
-            errors.append("Please select a facility.")
+            errors.append(t("staff.login_select_facility"))
         else:
             status = facility_ui_status(facility)
             selected_status = status
@@ -56,14 +59,12 @@ def personnel_login(request):
 
             if status == "pending":
                 errors.append(
-                    f"Pending approval (sign-in locked): {selected_label}. "
-                    "You will be able to sign in once an administrator approves it."
+                    t("staff.login_pending_prefix") + " " + selected_label + ". " + t("staff.login_pending_suffix")
                 )
                 facility = None
             elif status == "blocked":
                 errors.append(
-                    f"Facility blocked (sign-in locked): {selected_label}. "
-                    "This facility has been deactivated by an administrator."
+                    t("staff.login_blocked_prefix") + " " + selected_label + ". " + t("staff.login_blocked_suffix")
                 )
                 facility = None
 
@@ -76,18 +77,18 @@ def personnel_login(request):
 
         if facility is not None:
             if user is None:
-                errors.append("Invalid email or password.")
+                errors.append(t("owner.login_error"))
             else:
                 auth_user = authenticate(request, username=user.username, password=password)
                 if auth_user is None:
-                    errors.append("Invalid email or password.")
+                    errors.append(t("owner.login_error"))
                 else:
                     staff = Staff.objects.filter(user=auth_user, facility=facility).first()
-                    if staff is None:
-                        errors.append("This account is not registered at the selected facility.")
+                    if staff is None or not active_staff(auth_user):
+                        errors.append(t("staff.login_wrong_facility"))
                     else:
                         auth_login(request, auth_user)
-                        return redirect("owner_dashboard") if staff.role == "owner" else redirect("home")
+                        return redirect("owner_dashboard") if staff.role in ("owner", "manager") else redirect("staff_workbench" if staff.role in WORKBENCH_ROLES else "home")
 
         return render(
             request,

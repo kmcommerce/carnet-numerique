@@ -2,135 +2,51 @@
 {% load i18n_extras %}
 {% block title %}{% tr "nav.home" %} — Carnet Numérique{% endblock %}
 {% block content %}
-
-{% if staff_member %}
-<div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<section class="dashboard-hero">
   <div>
-    <strong>{{ staff_member.full_name }}</strong>
-    <span class="muted">· {{ staff_member.role }}{% if staff_member.facility %} · {{ staff_member.facility.name }} ({{ staff_member.facility.code }}){% endif %}</span>
-    {% if staff_member.facility %}<br><span class="muted" style="font-size:13px">{% tr "staff.home.showing_facility" %}</span>{% endif %}
+    <p class="hero-context">{{ role_label }}{% if staff_member.facility %} · {{ staff_member.facility.name }}{% endif %}</p>
+    <h1>{{ welcome }}</h1>
+    <p>{% now "l, j F Y" %}</p>
   </div>
-  {% if is_owner %}
-    <a href="{% url 'owner_dashboard' %}" class="btn btn-primary">{% tr "staff.home.owner_dashboard" %}</a>
-  {% endif %}
-</div>
-{% endif %}
-
-<div class="hero">
-    <h1>{% tr "staff.home.welcome" %}</h1>
-    <div class="date">{% tr "staff.home.today_is" %} {% now "l, F j, Y" %}</div>
-</div>
-
-{% if is_search %}
-    <div class="card">
-        <h2>{% tr "staff.home.results_for" %} “{{ q }}” <span class="muted">({{ patients|length }})</span></h2>
-        {% if patients %}
-            {% include "partials/patient_table.html" %}
-        {% else %}
-            <div class="empty-state">
-                <div class="icon">🔍</div>
-                <p>{% tr "staff.home.no_match" %} “<strong>{{ q }}</strong>”.</p>
-                <p><a href="/patients/new/" class="btn btn-primary">{% tr "staff.home.register_this" %}</a></p>
-            </div>
-        {% endif %}
-    </div>
-{% else %}
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="label">{% tr "staff.home.todays_visits" %}</div>
-            <div class="value">{{ today_visits|length }}</div>
-            <div class="note">{% if today_visits %}{% tr "staff.home.recorded_today" %}{% else %}{% tr "staff.home.no_visits" %}{% endif %}</div>
-        </div>
-        <div class="stat-card">
-            <div class="label">{% tr "staff.home.recent_patients" %}</div>
-            <div class="value">{{ recent_patients|length }}</div>
-            <div class="note">{% tr "staff.home.last20" %}</div>
-        </div>
-        <div class="stat-card {% if missing_consent %}warning{% endif %}">
-            <div class="label">{% tr "staff.home.consent_pending" %}</div>
-            <div class="value">{{ missing_consent|length }}</div>
-            <div class="note">{% if missing_consent %}{% tr "staff.home.needs_followup" %}{% else %}{% tr "staff.home.all_clear" %}{% endif %}</div>
-        </div>
-    </div>
-{% endif %}
-
-<div class="card">
-    <h1>{% tr "staff.home.find_patient" %}</h1>
-    <p class="subtitle">{% tr "staff.home.search_subtitle" %}</p>
-    <form method="get" action="/" class="search-form">
-        <input type="search" name="q" id="q" value="{{ q }}"
-               placeholder="{% tr 'staff.home.search_placeholder' %}"
-               autofocus autocomplete="off">
-        <button type="submit" class="btn btn-primary">{% tr "staff.home.search" %}</button>
-        {% if q %}<a href="/" class="btn btn-secondary">{% tr "staff.home.clear" %}</a>{% endif %}
-    </form>
-    <p class="muted small">
-        {% tr "staff.home.examples" %} <code>CM-2026</code>, <code>Jean</code>, <code>677</code>, <code>+237677</code>, or <code>CM-2026-49018</code>.
-    </p>
-</div>
-
+  <a href="{% url 'patient_new' %}" class="btn hero-action">{% tr "staff.home.register_new" %}</a>
+</section>
 {% if not is_search %}
-    {% if missing_consent %}
-        <div class="card consent-warning-card">
-            <h2>{% tr "staff.home.consent_missing" %} <span class="muted">({{ missing_consent|length }})</span></h2>
-            <p class="muted small">{% tr "staff.home.consent_missing_help" %}</p>
-            <table class="data-table">
-                <thead><tr><th>{% tr "staff.home.code" %}</th><th>{% tr "staff.home.name" %}</th><th>{% tr "staff.home.registered" %}</th><th></th></tr></thead>
-                <tbody>
-                    {% for p in missing_consent %}
-                        <tr>
-                            <td><code>{{ p.patient_code }}</code></td>
-                            <td><div class="name-cell"><span class="avatar">{{ p.last_name|first|upper }}{{ p.first_name|first|upper }}</span>{{ p.last_name }} {{ p.first_name }}</div></td>
-                            <td>{{ p.created_at|date:"Y-m-d" }}</td>
-                            <td><a href="/patients/{{ p.id }}/" class="btn btn-secondary btn-sm">{% tr "staff.home.fix" %}</a></td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% endif %}
-
-    {% if today_visits %}
-        <div class="card">
-            <h2>{% tr "staff.home.todays_visits" %} <span class="muted">({{ today_visits|length }})</span></h2>
-            <table class="data-table">
-                <thead><tr><th>{% tr "staff.home.time" %}</th><th>{% tr "staff.home.patient" %}</th><th>{% tr "staff.home.facility" %}</th><th>{% tr "staff.home.diagnosis" %}</th></tr></thead>
-                <tbody>
-                    {% for v in today_visits %}
-                        <tr>
-                            <td>{{ v.visit_date|date:"H:i" }}</td>
-                            <td><a href="/patients/{{ v.patient.id }}/">{{ v.patient.last_name }} {{ v.patient.first_name }}</a></td>
-                            <td>{{ v.facility.code }}</td>
-                            <td>{{ v.diagnosis|default:"—"|truncatechars:60 }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% endif %}
-
-    <div class="card">
-        <h2>{% tr "staff.home.recent_patients" %} <span class="muted">{% tr "staff.home.last20_label" %}</span></h2>
-        {% if recent_patients %}
-            {% include "partials/patient_table.html" with patients=recent_patients %}
-        {% else %}
-            <div class="empty-state">
-                <div class="icon">👋</div>
-                <p>{% tr "staff.home.no_patients" %}</p>
-                <p><a href="/patients/new/" class="btn btn-primary">{% tr "staff.home.register_first" %}</a></p>
-            </div>
-        {% endif %}
-    </div>
-
-    <div class="card">
-        <h2>{% tr "staff.home.quick_actions" %}</h2>
-        <p style="display:flex; gap:12px; flex-wrap:wrap; margin:0;">
-            <a href="/patients/new/" class="btn btn-primary">{% tr "staff.home.register_new" %}</a>
-            <a href="/visits/new/" class="btn btn-secondary">{% tr "staff.home.add_visit" %}</a>
-        </p>
-    </div>
+<div class="stats-grid">
+  <div class="stat-card stat-teal"><span>{% tr "staff.home.todays_visits" %}</span><strong>{{ today_visit_count }}</strong></div>
+  <div class="stat-card stat-blue"><span>{% tr "staff.home.patient_count" %}</span><strong>{{ patient_count }}</strong></div>
+  <a class="stat-card stat-gold" href="{% url 'home' %}?consent=pending"><span>{% tr "staff.home.consent_pending" %}</span><strong>{{ pending_count }}</strong></a>
+</div>
 {% endif %}
-
+<section class="card">
+  <h2>{% tr "staff.home.find_patient" %}</h2>
+  <form method="get" action="{% url 'home' %}" class="search-form">
+    <input type="search" name="q" id="q" value="{{ q }}" aria-label="{% tr 'staff.home.search_subtitle' %}" placeholder="{% tr 'staff.home.search_subtitle' %}" autocomplete="off">
+    <button type="submit" class="btn btn-primary">{% tr "staff.home.search" %}</button>
+    {% if consent_filter %}<input type="hidden" name="consent" value="pending">{% endif %}
+    {% if q or consent_filter %}<a href="{% url 'home' %}" class="btn btn-secondary">{% tr "staff.home.clear" %}</a>{% endif %}
+  </form>
+</section>
+{% if is_search %}
+<section class="card">
+  <h2>{% if consent_filter %}{% tr "staff.home.consent_pending" %}{% endif %}{% if q %}{% if consent_filter %} · {% endif %}{% tr "staff.home.results_for" %} “{{ q }}”{% endif %} ({{ result_count }})</h2>
+  {% if patients %}{% include "partials/patient_table.html" %}{% if result_count > patients|length %}<p class="muted small">{% tr "staff.home.shown" %}: {{ patients|length }} / {{ result_count }}</p>{% endif %}{% else %}<p class="muted">{% tr "staff.home.no_patient_match" %}</p>{% endif %}
+</section>
+{% else %}
+{% if today_visits %}
+<section class="card">
+  <h2>{% tr "staff.home.todays_visits" %}</h2>
+  <div class="table-scroll"><table class="dashboard-table">
+  <thead><tr><th>{% tr "staff.home.time" %}</th><th>{% tr "staff.home.patient" %}</th>{% if not staff_member %}<th>{% tr "staff.home.facility" %}</th>{% endif %}<th>{% tr "staff.home.diagnosis" %}</th></tr></thead>
+  <tbody>{% for v in today_visits %}<tr><td>{{ v.visit_date|date:"H:i" }}</td><td><a href="{% url 'patient_detail' v.patient.id %}">{{ v.patient.first_name }} {{ v.patient.last_name }}</a></td>{% if not staff_member %}<td>{{ v.facility.code }}</td>{% endif %}<td>{{ v.diagnosis|default:"—"|truncatechars:60 }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if today_visit_count > today_visits|length %}<p class="muted small">{% tr "staff.home.shown" %}: {{ today_visits|length }} / {{ today_visit_count }}</p>{% endif %}
+</section>
+{% endif %}
+<section class="card">
+  <h2>{% tr "staff.home.recent10" %}</h2>
+  {% if recent_patients %}{% include "partials/patient_table.html" with patients=recent_patients %}{% else %}<p class="muted">{% tr "staff.home.no_patients" %}</p>{% endif %}
+</section>
+{% endif %}
 <script>
 window.addEventListener("load", function () {
   if (window.CarnetCache && CarnetCache.captureRecentPatients) {

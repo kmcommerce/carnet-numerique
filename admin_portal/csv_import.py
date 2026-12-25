@@ -1,19 +1,24 @@
 """
 CSV import helpers for bulk staff creation.
 
-Only managers get is_staff=True (can access admin portal).
+All imported personnel are inactive pending an individual administrator review.
 """
 import csv
 import io
 import secrets
 
 from django.contrib.auth import get_user_model
-from accounts.models import Staff
+from accounts.models import Staff, UserProfile
+from accounts.policy import ADMIN_ASSIGNABLE_ROLES, PROFESSIONAL_ROLES, enabled_roles
+from accounts.reviews import record_review
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from facilities.models import Facility
 
 
 REQUIRED_COLUMNS = ["username", "first_name", "last_name", "facility_code", "role"]
-VALID_ROLES = {choice[0] for choice in Staff.Role.choices}
+
 
 
 def parse_csv(file):
@@ -66,24 +71,29 @@ def validate_row(row, existing_usernames, facility_map):
         errors.append("facility_code is required")
     elif fac_code not in facility_map:
         errors.append(f"facility_code '{fac_code}' not found")
-    elif not facility_map[fac_code].is_active:
+    elif not facility_map[fac_code].is_active or not facility_map[fac_code].approved_at:
         errors.append(f"facility_code '{fac_code}' is not active")
 
     role = row.get("role", "")
+    VALID_ROLES = enabled_roles(ADMIN_ASSIGNABLE_ROLES)
     if not role:
         errors.append("role is required")
     elif role not in VALID_ROLES:
         errors.append(f"role '{role}' invalid — must be one of: {', '.join(sorted(VALID_ROLES))}")
 
     email = row.get("email", "")
-    if email and "@" not in email:
-        errors.append(f"email '{email}' looks invalid")
+    try:
+        validate_email(email)
+    except ValidationError:
+        errors.append("Personal email required for invitation.")
+    if email and get_user_model().objects.filter(email__iexact=email).exists():
+        errors.append("Email already registered.")
 
     return errors
 
 
-def create_staff_from_rows(rows):
-    """Create staff for all valid rows. Only managers get is_staff=True."""
+def create_staff_from_rows(rows, actor=None):
+    """Create pending personnel for validated rows; no admin permissions."""
     User = get_user_model()
 
     existing_usernames = set(User.objects.values_list("username", flat=True))
@@ -103,26 +113,25 @@ def create_staff_from_rows(rows):
             })
             continue
 
-        temp_password = secrets.token_urlsafe(12)
-        is_manager = (row["role"] == "manager")
-
-        user = User.objects.create_user(
-            username=row["username"],
-            email=row.get("email", ""),
-            password=temp_password,
-            first_name=row["first_name"],
-            last_name=row["last_name"],
-            is_staff=is_manager,
-            is_active=True,
-        )
-
         facility = facility_map[row["facility_code"]]
-        Staff.objects.create(
-            user=user,
-            full_name=f"{row['first_name']} {row['last_name']}",
-            facility=facility,
-            role=row["role"],
-        )
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=row["username"], email=row.get("email", ""), password=None,
+                    first_name=row["first_name"], last_name=row["last_name"],
+                    is_staff=False, is_active=False,
+                )
+                if facility.is_test_data:
+                    UserProfile.objects.create(user=user, test_mode=True)
+                staff = Staff.objects.create(
+                    user=user, full_name=f"{row['first_name']} {row['last_name']}",
+                    facility=facility, role=row["role"], is_test_data=facility.is_test_data,
+                    approval_pending=True, credential_review_required=row["role"] in PROFESSIONAL_ROLES, activation_required=True,
+                )
+                record_review(staff, actor, "submitted", "CSV personnel registration")
+        except Exception:
+            skipped.append({"row_number": row.get("_row_number"), "username": row.get("username", ""), "errors": ["Could not create personnel"]})
+            continue
 
         existing_usernames.add(row["username"])
 
@@ -132,8 +141,7 @@ def create_staff_from_rows(rows):
             "full_name": f"{row['first_name']} {row['last_name']}",
             "facility_code": row["facility_code"],
             "role": row["role"],
-            "temp_password": temp_password,
-            "is_staff": is_manager,
+            "is_staff": False,
         })
 
     return created, skipped
@@ -143,7 +151,7 @@ def to_results_csv(created):
     """Convert created staff list to CSV string."""
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["row", "username", "full_name", "facility_code", "role", "temp_password", "can_access_admin"])
+    writer.writerow(["row", "username", "full_name", "facility_code", "role", "status", "can_access_admin"])
     for c in created:
         writer.writerow([
             c.get("row_number", ""),
@@ -151,7 +159,7 @@ def to_results_csv(created):
             c["full_name"],
             c["facility_code"],
             c["role"],
-            c["temp_password"],
+            "pending approval",
             "yes" if c.get("is_staff") else "no",
         ])
     return output.getvalue()

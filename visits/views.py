@@ -13,6 +13,8 @@ from prescriptions.models import Prescription
 
 from .models import Visit
 from common.idempotency import extract_client_uuid
+from common.permissions import ClinicalStaffPermission, visit_queryset
+from accounts.models import Staff
 from .services import create_visit_idempotent
 from .serializers import VisitReadSerializer, VisitWriteSerializer
 
@@ -31,7 +33,8 @@ class VisitViewSet(viewsets.ModelViewSet):
     queryset = Visit.objects.all().select_related(
         "patient", "facility", "staff"
     ).order_by("-visit_date")
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, ClinicalStaffPermission]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_serializer_class(self):
         if self.action in ("create", "update", "partial_update"):
@@ -39,7 +42,7 @@ class VisitViewSet(viewsets.ModelViewSet):
         return VisitReadSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = visit_queryset(self.request.user)
         patient_id = self.request.query_params.get("patient_id")
         facility_id = self.request.query_params.get("facility_id")
         q = (self.request.query_params.get("q") or "").strip()
