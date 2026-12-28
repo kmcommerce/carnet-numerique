@@ -233,7 +233,7 @@ patient_code must match
 
 Patient must not already have a portal password
 
-Sends SMS OTP (simulated in dev, real when SMS_ENABLED=True)
+Requests patient verification SMS OTP. Disabled environments do not simulate successful delivery. An accepted submission is not a handset delivery receipt. See SMS_INTEGRATION.md.
 
 Response:
 

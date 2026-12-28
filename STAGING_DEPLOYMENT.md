@@ -87,7 +87,7 @@ Read individual credentials only in your private VM terminal, e.g. `grep '^STAGI
 | staging_nurse_a / staging_doctor_a / staging_manager_a | Clinic A |
 | staging_nurse_b / staging_doctor_b / staging_manager_b | Clinic B |
 
-Approve individual staging browser enrollments with staging_admin. Connect devices only to the staging origin. Keep real SMS/email off; no valid patient phone numbers are seeded. Live OTP delivery and real-device offline behavior require later controlled tests. Do not treat the older dependency pins or this synthetic deployment as production approval.
+Approve individual staging browser enrollments with staging_admin. Connect devices only to the staging origin. Keep real SMS/email off for ordinary synthetic testing; no valid patient phone numbers are seeded. For a separately authorized, allowlisted AvlyText OTP test see SMS_INTEGRATION.md. Live OTP delivery and real-device offline behavior require controlled tests. Do not treat the older dependency pins or this synthetic deployment as production approval.
 
 ## 6. Stop and rollback
 ```bash

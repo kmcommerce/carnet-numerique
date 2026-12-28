@@ -213,6 +213,7 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 # Production must be explicitly configured; only development/test may use local defaults.
 from django.core.exceptions import ImproperlyConfigured
+from common.sms import enabled as sms_enabled, provider_configured, staging_sms_configured
 CARNET_ENV = os.getenv("CARNET_ENV", "development" if DEBUG else "production")
 if CARNET_ENV not in ("development", "test", "staging", "production"):
     raise ImproperlyConfigured("Invalid CARNET_ENV")
@@ -229,9 +230,8 @@ if CARNET_ENV == "production":
         raise ImproperlyConfigured("Production database password required")
     if not SECURE_SSL_REDIRECT or not SESSION_COOKIE_SECURE or not CSRF_COOKIE_SECURE:
         raise ImproperlyConfigured("Production requires HTTPS and secure cookies")
-    if (os.getenv("SMS_ENABLED", "").lower() not in ("true", "1", "yes")
-            or os.getenv("SMS_PROVIDER", "twilio") != "twilio"
-            or not all(os.getenv(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_PHONE"))):
+    if (not sms_enabled(os.getenv("SMS_ENABLED", ""))
+            or not provider_configured(os.getenv("SMS_PROVIDER", "twilio").lower())):
         raise ImproperlyConfigured("Production requires a configured SMS provider")
     if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not EMAIL_HOST:
         raise ImproperlyConfigured("Production requires SMTP configuration")
@@ -244,7 +244,8 @@ if CARNET_ENV == "staging":
     if any(h in ("*", "carnetnumerique.com", "www.carnetnumerique.com") for h in ALLOWED_HOSTS):
         raise ImproperlyConfigured("Staging must not serve the production hostname")
     if os.getenv("SMS_ENABLED", "").lower() not in ("false", "0", "no"):
-        raise ImproperlyConfigured("Staging must disable SMS")
+        if not sms_enabled(os.getenv("SMS_ENABLED", "")) or not staging_sms_configured():
+            raise ImproperlyConfigured("Staging SMS requires explicit opt-in, AvlyText credentials and a valid test-recipient allowlist")
     if EMAIL_BACKEND != "django.core.mail.backends.locmem.EmailBackend":
         raise ImproperlyConfigured("Staging email must remain in memory")
     if not SECURE_SSL_REDIRECT or not SESSION_COOKIE_SECURE or not CSRF_COOKIE_SECURE:
