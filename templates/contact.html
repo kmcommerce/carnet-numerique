@@ -60,3 +60,8 @@
 </div>
 
 {% endblock %}
+
+{% block public_social %}
+  {% include "partials/public_social_links.html" only %}
+  <p class="public-social-privacy">{% tr "social.privacy" %}</p>
+{% endblock %}

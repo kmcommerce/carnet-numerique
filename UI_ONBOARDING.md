@@ -28,3 +28,14 @@ See [ROLE_SECURITY.md](ROLE_SECURITY.md) for updated role restrictions, invitati
 - Owner and manager can nominate doctors, nurses and receptionists; owners may nominate managers. Pharmacist and laboratory technician are reserved; their workspaces are maintained but unavailable.
 - Doctor/nurse intake asks about available laboratory results immediately after notes. Nursing intake requires the existing result and reported source; nurses cannot diagnose, prescribe or independently validate a laboratory result.
 - Patient and clinical record portals show recorded results and their reported source, alongside prescriptions and visits; do not assume a source is verified evidence.
+
+## Public social channels
+
+The language chooser, role-selection landing page, About and Contact pages include
+ordinary outbound links to the project’s Facebook and Instagram profiles. No
+Meta SDK, social login, embedded feeds, pixel, tracking or patient-data sharing
+is included. The links open in a new tab with no referrer; the destination may
+still apply its own privacy policy. Do not use social messages for medical
+records, individual care or OTPs. Confirm both destinations on phone and desktop
+and verify the links are absent from clinical, patient-account, owner and admin
+workspaces. Page ownership and access at the destination are operator checks.

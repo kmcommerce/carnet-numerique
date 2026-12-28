@@ -448,3 +448,37 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .staff-roster .data-table th,.staff-roster .data-table td{display:table-cell;vertical-align:top}
 .admin-main{min-width:0}
 @media(max-width:740px){.intake-labs{padding:14px}.staff-roster .data-table{min-width:800px}.app-nav{gap:10px}.patient-main .hero{padding:18px}.staff-actions{min-width:200px}}
+
+/* Public informational pages only: lightweight, accessible social links. */
+.public-social {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 0 auto 14px;
+    font-size: 14px;
+}
+.public-social-label { color: #52655f; font-weight: 600; }
+.public-social-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.public-social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid;
+    border-radius: 9px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-decoration: none;
+}
+.public-social-facebook { color: #154d90; background: #edf4ff; border-color: #c4d7f2; }
+.public-social-instagram { color: #8d285d; background: #fff0f5; border-color: #ebc9d8; }
+.public-social-link:hover { text-decoration: underline; }
+.public-social-link:focus-visible { outline: 3px solid #146653; outline-offset: 3px; }
+.public-social-privacy { max-width: 620px; margin: 0 auto 16px; color: #52655f; font-size: 13px; }
+@media (max-width: 440px) {
+    .public-social { flex-direction: column; }
+}

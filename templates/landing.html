@@ -26,3 +26,5 @@
 </div>
 <div class="portal-links"><a href="{% url 'contact' %}">{% tr "nav.contact" %}</a><a href="{% url 'admin_portal:login' %}">{% tr "landing.admin" %}</a></div>
 {% endblock %}
+
+{% block public_social %}{% include "partials/public_social_links.html" only %}{% endblock %}
