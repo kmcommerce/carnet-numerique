@@ -217,7 +217,6 @@ def visit_new(request):
 @clinical_required
 def patient_record_consent(request, patient_id):
     """Mark a patient's consent as GIVEN (POST only)."""
-    from datetime import date as _date
     from common.permissions import role_allows
     from django.core.exceptions import PermissionDenied
     if not role_allows(request.user, "patient"):
@@ -230,7 +229,7 @@ def patient_record_consent(request, patient_id):
     if patient.consent_status != Patient.ConsentStatus.GIVEN:
         patient.consent_status = Patient.ConsentStatus.GIVEN
         patient.consent_cannot_reason = ""
-        patient.consent_date = _date.today()
+        patient.consent_date = timezone.localdate()
         patient.save(update_fields=["consent_status", "consent_cannot_reason", "consent_date", "updated_at"])
         audit(request, AuditLog.Action.UPDATE, patient=patient, description="consent recorded")
         messages.success(

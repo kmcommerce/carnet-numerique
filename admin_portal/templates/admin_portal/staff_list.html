@@ -9,9 +9,9 @@
     <a href="/admin-portal/staff/create/" class="btn btn-primary">+ Create staff</a>
 </div></div>
 
-<form method="get" class="card" style="padding: 16px; margin-bottom: 20px;">
+<form method="get" class="card admin-filter-card">
     <div class="staff-filters">
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="region">Region</label>
             <select name="region" id="region" onchange="this.form.submit()">
                 <option value="">All regions</option>
@@ -20,7 +20,7 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="facility">Facility</label>
             <select name="facility" id="facility">
                 <option value="">All facilities</option>
@@ -29,7 +29,7 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="role">Role</label>
             <select name="role" id="role">
                 <option value="">All roles</option>
@@ -43,8 +43,8 @@
     </div>
 </form>
 
-<div class="card table-scroll staff-roster" style="padding: 0;">
-    <table class="data-table" style="margin: 0;">
+<div class="card table-scroll staff-roster admin-list-table" tabindex="0" role="region" aria-label="Staff results">
+    <table class="data-table">
         <thead>
             <tr>
                 <th>Name</th>
@@ -53,7 +53,7 @@
                 <th>Role</th>
                 <th>Status</th>
                 <th>Last login</th>
-                <th style="text-align: right;">Actions</th>
+                <th class="align-right">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -130,7 +130,7 @@
                 </tr>
             {% empty %}
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 32px; color: var(--muted);">
+                    <td colspan="7" class="empty-results">
                         No staff found. <a href="/admin-portal/staff/create/">Create the first one</a>.
                     </td>
                 </tr>

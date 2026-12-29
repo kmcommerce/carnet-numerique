@@ -99,3 +99,16 @@ class AvlyTextPatientFlowTests(TestCase):
             }, content_type="application/json")
         self.assertEqual(response.status_code, 503)
         self.open.assert_not_called()
+
+    def test_web_provider_failure_is_french_and_account_stays_unverified(self):
+        self.client.cookies["django_language"] = "fr"
+        self.open.side_effect = TimeoutError("synthetic test")
+        response = self.client.post("/patient/signup/", {
+            "phone": self.patient.phone, "patient_code": self.patient.patient_code,
+            "password": "Synthetic123!", "password2": "Synthetic123!",
+        })
+        self.assertContains(response, "Envoi du code de vérification indisponible.")
+        self.assertNotContains(response, "Verification delivery unavailable.")
+        self.patient.refresh_from_db()
+        self.assertIsNone(self.patient.portal_verified_at)
+        self.open.assert_called_once()

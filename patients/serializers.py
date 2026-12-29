@@ -46,7 +46,7 @@ class PatientSerializer(serializers.ModelSerializer):
             consent_given = consent_given.strip().lower() in ("1", "true", "yes", "on")
         if consent_given:
             validated_data["consent_status"] = Patient.ConsentStatus.GIVEN
-            validated_data["consent_date"] = timezone.now().date()
+            validated_data["consent_date"] = timezone.localdate()
             validated_data["consent_cannot_reason"] = ""
         return Patient.objects.create(**validated_data)
 

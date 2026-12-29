@@ -1,5 +1,6 @@
 import uuid
 from django.conf import settings
+from common.clinical_dates import validate_completed_datetime
 from django.db import models
 
 
@@ -22,7 +23,7 @@ class Visit(models.Model):
         related_name="visits_recorded",
         null=True, blank=True,
     )
-    visit_date = models.DateTimeField(db_index=True)
+    visit_date = models.DateTimeField(db_index=True, validators=[validate_completed_datetime])
     notes = models.TextField(blank=True)
     diagnosis = models.TextField(blank=True)
     client_uuid = models.UUIDField(

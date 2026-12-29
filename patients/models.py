@@ -2,6 +2,7 @@ import secrets
 import uuid
 from datetime import date
 
+from common.clinical_dates import validate_not_future_date
 from django.db import models, transaction
 from django.contrib.auth.hashers import make_password, check_password
 from django.utils import timezone
@@ -53,7 +54,7 @@ class Patient(models.Model):
     last_name = models.CharField(max_length=100)
 
     # Demographics
-    date_of_birth = models.DateField(null=True, blank=True)
+    date_of_birth = models.DateField(null=True, blank=True, validators=[validate_not_future_date])
     sex = models.CharField(max_length=1, choices=Sex.choices, blank=True)
     phone = models.CharField(
         max_length=40, blank=True, db_index=True,
@@ -81,7 +82,7 @@ class Patient(models.Model):
         blank=True,
         help_text="Required when consent is Pending or Declined.",
     )
-    consent_date = models.DateField(null=True, blank=True)
+    consent_date = models.DateField(null=True, blank=True, validators=[validate_not_future_date])
 
     # Data sharing consent (separate from medical consent — for anonymized research)
     data_sharing_consent = models.BooleanField(
@@ -89,7 +90,7 @@ class Patient(models.Model):
         db_index=True,
         help_text="Patient opted in to anonymized data sharing for public health research.",
     )
-    data_sharing_consent_date = models.DateField(null=True, blank=True)
+    data_sharing_consent_date = models.DateField(null=True, blank=True, validators=[validate_not_future_date])
     data_sharing_consent_by = models.ForeignKey(
         "auth.User",
         null=True, blank=True,

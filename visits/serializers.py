@@ -1,3 +1,4 @@
+from common.clinical_dates import validate_completed_datetime
 from rest_framework import serializers
 
 from labs.serializers import LabResultWriteSerializer
@@ -89,7 +90,7 @@ class VisitWriteSerializer(serializers.Serializer):
     """Create-visit payload. Patient and facility must exist. Nested prescriptions accepted."""
     patient_id = serializers.IntegerField()
     facility_id = serializers.IntegerField()
-    visit_date = serializers.DateTimeField()
+    visit_date = serializers.DateTimeField(validators=[validate_completed_datetime])
     notes = serializers.CharField(allow_blank=True, default="")
     diagnosis = serializers.CharField(allow_blank=True, default="")
     prescriptions = PrescriptionWriteSerializer(many=True, required=False, default=list)

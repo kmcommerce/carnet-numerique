@@ -46,7 +46,7 @@
         <div class="card">
             <h2>{% tr "detail.consent" %}</h2>
             {% if patient.consent_status == "given" %}
-                <div class="alert alert-info">{% tr "detail.consent_recorded" %}{% if patient.consent_date %} on {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
+                <div class="alert alert-info">{% tr "detail.consent_recorded" %}{% if patient.consent_date %} {% tr "detail.consent_on" %} {{ patient.consent_date|date:"Y-m-d" }}{% endif %}.</div>
             {% elif patient.consent_status == "declined" %}
                 <div class="alert alert-error">
                     <strong>{% tr "detail.consent_declined" %}</strong>
@@ -59,7 +59,7 @@
                     {% if patient.consent_cannot_reason %}— {% tr_choice "consent_reason" patient.consent_cannot_reason %}{% endif %}.
                     {% tr "detail.care_proceed" %}
                 </div>
-                {% if ui_can_consent %}<form method="post" action="/patients/{{ patient.id }}/consent/" style="margin-top:8px;">
+                {% if ui_can_consent %}<form method="post" action="/patients/{{ patient.id }}/consent/" class="consent-record-form">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-primary"
                             onclick="return confirm('{% tr "detail.confirm_consent" %}');">

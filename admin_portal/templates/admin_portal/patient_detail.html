@@ -2,23 +2,23 @@
 {% block title %}{{ patient.last_name }} {{ patient.first_name }} — Admin{% endblock %}
 {% block content %}
 
-<div style="display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 24px; flex-wrap: wrap;">
+<div class="admin-detail-heading">
     <div>
-        <h1 style="margin: 0 0 4px;">{{ patient.last_name }} {{ patient.first_name }}</h1>
-        <p class="muted" style="margin: 0;">
+        <h1 class="compact-heading">{{ patient.last_name }} {{ patient.first_name }}</h1>
+        <p class="muted no-margin">
             <code>{{ patient.patient_code }}</code>
             {% if patient.is_test_data %} <span class="badge badge-test">TEST</span>{% endif %}
         </p>
     </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <div class="compact-actions">
         <a href="/admin-portal/patients/" class="btn btn-secondary">← Back to list</a>
         <a href="/patients/{{ patient.id }}/card/" class="btn btn-secondary" target="_blank">Print card ↗</a>
         <a href="/patients/{{ patient.id }}/" class="btn btn-secondary" target="_blank">Staff view ↗</a>
-        <a href="/admin/patients/patient/{{ patient.id }}/change/" class="btn btn-primary" target="_blank">Edit (Django admin) ↗</a>
+        <a href="/admin/patients/patient/{{ patient.id }}/change/" class="btn btn-primary" target="_blank">View in Django admin ↗</a>
     </div>
 </div>
 
-<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 24px;">
+<div class="stats-grid admin-detail-stats">
     <div class="stat-card">
         <div class="label">Visits</div>
         <div class="value">{{ visits|length }}</div>
@@ -36,7 +36,7 @@
     </div>
     <div class="stat-card {% if patient.consent_status == 'given' %}warning{% endif %}">
         <div class="label">Consent</div>
-        <div class="value" style="font-size: 18px;">{{ patient.get_consent_status_display|truncatechars:20 }}</div>
+        <div class="value compact-stat-value">{{ patient.get_consent_status_display|truncatechars:20 }}</div>
         <div class="note">Medical consent</div>
     </div>
 </div>
@@ -44,45 +44,45 @@
 <!-- Identity (full PII — admin needs this) -->
 <div class="card">
     <h2>Identity (full data)</h2>
-    <dl class="kv" style="display: grid; grid-template-columns: 180px 1fr; row-gap: 8px; column-gap: 16px; font-size: 14px;">
-        <dt style="color: var(--muted);">Patient code</dt>
-        <dd style="margin: 0;"><code>{{ patient.patient_code }}</code></dd>
+    <dl class="kv admin-detail-grid">
+        <dt class="muted-text">Patient code</dt>
+        <dd class="no-margin"><code>{{ patient.patient_code }}</code></dd>
 
-        <dt style="color: var(--muted);">Full name</dt>
-        <dd style="margin: 0;"><strong>{{ patient.first_name }} {{ patient.last_name }}</strong></dd>
+        <dt class="muted-text">Full name</dt>
+        <dd class="no-margin"><strong>{{ patient.first_name }} {{ patient.last_name }}</strong></dd>
 
-        <dt style="color: var(--muted);">National ID (CNI)</dt>
-        <dd style="margin: 0;">{{ patient.national_id|default:"—" }}</dd>
+        <dt class="muted-text">National ID (CNI)</dt>
+        <dd class="no-margin">{{ patient.national_id|default:"—" }}</dd>
 
-        <dt style="color: var(--muted);">Date of birth</dt>
-        <dd style="margin: 0;">{% if patient.date_of_birth %}{{ patient.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</dd>
+        <dt class="muted-text">Date of birth</dt>
+        <dd class="no-margin">{% if patient.date_of_birth %}{{ patient.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</dd>
 
-        <dt style="color: var(--muted);">Sex</dt>
-        <dd style="margin: 0;">{{ patient.get_sex_display|default:"—" }}</dd>
+        <dt class="muted-text">Sex</dt>
+        <dd class="no-margin">{{ patient.get_sex_display|default:"—" }}</dd>
 
-        <dt style="color: var(--muted);">Phone</dt>
-        <dd style="margin: 0;"><strong>{{ patient.phone_display|default:"—" }}</strong></dd>
+        <dt class="muted-text">Phone</dt>
+        <dd class="no-margin"><strong>{{ patient.phone_display|default:"—" }}</strong></dd>
 
-        <dt style="color: var(--muted);">Quartier / City</dt>
-        <dd style="margin: 0;">{{ patient.quartier|default:"—" }} / {{ patient.city|default:"—" }}</dd>
+        <dt class="muted-text">Quartier / City</dt>
+        <dd class="no-margin">{{ patient.quartier|default:"—" }} / {{ patient.city|default:"—" }}</dd>
 
-        <dt style="color: var(--muted);">Region</dt>
-        <dd style="margin: 0;">{{ patient.get_region_display|default:"—" }}</dd>
+        <dt class="muted-text">Region</dt>
+        <dd class="no-margin">{{ patient.get_region_display|default:"—" }}</dd>
 
-        <dt style="color: var(--muted);">Landmark</dt>
-        <dd style="margin: 0;">{{ patient.landmark|default:"—" }}</dd>
+        <dt class="muted-text">Landmark</dt>
+        <dd class="no-margin">{{ patient.landmark|default:"—" }}</dd>
 
-        <dt style="color: var(--muted);">QR token</dt>
-        <dd style="margin: 0;"><code>{{ patient.qr_token }}</code></dd>
+        <dt class="muted-text">QR token</dt>
+        <dd class="no-margin"><code>{{ patient.qr_token }}</code></dd>
     </dl>
 </div>
 
 <!-- Consent status -->
 <div class="card">
     <h2>Consent status</h2>
-    <dl class="kv" style="display: grid; grid-template-columns: 180px 1fr; row-gap: 8px; column-gap: 16px; font-size: 14px;">
-        <dt style="color: var(--muted);">Medical consent</dt>
-        <dd style="margin: 0;">
+    <dl class="kv admin-detail-grid">
+        <dt class="muted-text">Medical consent</dt>
+        <dd class="no-margin">
             {% if patient.consent_status == "given" %}
                 <span class="badge badge-ok">✓ Given</span>
             {% elif patient.consent_status == "declined" %}
@@ -93,26 +93,26 @@
             {% if patient.consent_cannot_reason %} <span class="muted small">({{ patient.get_consent_cannot_reason_display }})</span>{% endif %}
         </dd>
 
-        <dt style="color: var(--muted);">Consent date</dt>
-        <dd style="margin: 0;">{% if patient.consent_date %}{{ patient.consent_date|date:"Y-m-d" }}{% else %}—{% endif %}</dd>
+        <dt class="muted-text">Consent date</dt>
+        <dd class="no-margin">{% if patient.consent_date %}{{ patient.consent_date|date:"Y-m-d" }}{% else %}—{% endif %}</dd>
 
-        <dt style="color: var(--muted);">Data sharing consent</dt>
-        <dd style="margin: 0;">
+        <dt class="muted-text">Data sharing consent</dt>
+        <dd class="no-margin">
             {% if patient.data_sharing_consent %}
                 <span class="badge badge-ok">✓ Opted in</span>
             {% else %}
-                <span class="badge" style="background:#f3f4f6; color:#6b7280;">✕ Not opted in</span>
+                <span class="badge badge-neutral">✕ Not opted in</span>
             {% endif %}
         </dd>
 
-        <dt style="color: var(--muted);">Data sharing date</dt>
-        <dd style="margin: 0;">{% if patient.data_sharing_consent_date %}{{ patient.data_sharing_consent_date|date:"Y-m-d" }}{% else %}—{% endif %}</dd>
+        <dt class="muted-text">Data sharing date</dt>
+        <dd class="no-margin">{% if patient.data_sharing_consent_date %}{{ patient.data_sharing_consent_date|date:"Y-m-d" }}{% else %}—{% endif %}</dd>
 
-        <dt style="color: var(--muted);">Recorded by</dt>
-        <dd style="margin: 0;">{{ patient.data_sharing_consent_by.username|default:"—" }}</dd>
+        <dt class="muted-text">Recorded by</dt>
+        <dd class="no-margin">{{ patient.data_sharing_consent_by.username|default:"—" }}</dd>
 
-        <dt style="color: var(--muted);">Portal account</dt>
-        <dd style="margin: 0;">
+        <dt class="muted-text">Portal account</dt>
+        <dd class="no-margin">
             {% if has_portal_password %}
                 <span class="badge badge-ok">✓ Registered</span>
             {% else %}

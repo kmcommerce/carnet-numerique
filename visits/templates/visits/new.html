@@ -84,7 +84,7 @@
                         </div>
                         <div class="field">
                             <label>{% tr "intake.result_date" %}</label>
-                            {{ lf.result_date }}
+                            {{ lf.result_date }}{{ lf.result_date.errors }}
                         </div>
                     </div>
                     <div class="field">
@@ -105,7 +105,7 @@
                     <div class="field"><label>{% tr "work.test" %}</label><input type="text" name="lab_results-__prefix__-test_name" id="id_lab_results-__prefix__-test_name" placeholder="e.g. 'Hemoglobin'"></div>
                     <div class="field"><label>{% tr "work.result" %}</label><input type="text" name="lab_results-__prefix__-result_value" id="id_lab_results-__prefix__-result_value" placeholder="e.g. '12.5'"></div>
                     <div class="field"><label>{% tr "work.unit" %}</label><input type="text" name="lab_results-__prefix__-unit" id="id_lab_results-__prefix__-unit" placeholder="e.g. 'g/dL'"></div>
-                    <div class="field"><label>{% tr "intake.result_date" %}</label><input type="datetime-local" name="lab_results-__prefix__-result_date" id="id_lab_results-__prefix__-result_date"></div>
+                    <div class="field"><label>{% tr "intake.result_date" %}</label>{{ lab_formset.empty_form.result_date }}</div>
                 </div>
                 <div class="field"><label>{% tr "intake.lab_source" %}</label><input type="text" maxlength="200" name="lab_results-__prefix__-reported_source" id="id_lab_results-__prefix__-reported_source"></div>
                 <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="lab_results-__prefix__-notes" id="id_lab_results-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
@@ -208,7 +208,7 @@
             <div class="formset-row">
                 <div class="form-grid-4">
                     <div class="field"><label>{% tr "detail.vaccine" %}</label><input type="text" name="vaccinations-__prefix__-vaccine_name" id="id_vaccinations-__prefix__-vaccine_name" placeholder="e.g. 'BCG'"></div>
-                    <div class="field"><label>{% tr "intake.vaccine_date" %}</label><input type="date" name="vaccinations-__prefix__-date_given" id="id_vaccinations-__prefix__-date_given"></div>
+                    <div class="field"><label>{% tr "intake.vaccine_date" %}</label>{{ vacc_formset.empty_form.date_given }}</div>
                     <div class="field"><label>{% tr "detail.dose" %}</label><input type="number" name="vaccinations-__prefix__-dose_number" id="id_vaccinations-__prefix__-dose_number" min="1" placeholder="{% tr 'detail.dose' %}"></div>
                     <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="vaccinations-__prefix__-notes" id="id_vaccinations-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
                 </div>

@@ -1,3 +1,4 @@
+from common.clinical_dates import max_completed_datetime
 from django import forms
 from django.forms import inlineformset_factory
 from django.utils import timezone
@@ -26,6 +27,7 @@ class VisitForm(forms.ModelForm):
     def __init__(self, *args, request_user=None, **kwargs):
         self._request_user = request_user
         super().__init__(*args, **kwargs)
+        self.fields["visit_date"].widget.attrs["max"] = max_completed_datetime()
         if not self.instance.pk and not self.initial.get("visit_date"):
             now = timezone.localtime(timezone.now())
             self.initial["visit_date"] = now.strftime("%Y-%m-%dT%H:%M")
@@ -85,6 +87,10 @@ PrescriptionFormSet = inlineformset_factory(
 
 
 class LabResultForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["result_date"].widget.attrs["max"] = max_completed_datetime()
+
     class Meta:
         model = LabResult
         fields = ("test_name", "result_value", "unit", "result_date", "reported_source", "notes")
@@ -98,6 +104,10 @@ class LabResultForm(forms.ModelForm):
 
 
 class VaccinationForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["date_given"].widget.attrs["max"] = timezone.localdate().isoformat()
+
     class Meta:
         model = Vaccination
         fields = ("vaccine_name", "date_given", "dose_number", "notes")

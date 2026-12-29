@@ -63,7 +63,7 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/sw.js")
         body = r.content.decode()
         self.assertIn("/offline/patient/", body)
-        self.assertIn("carnet-shell-v7", body)
+        self.assertIn("carnet-shell-v8", body)
 
     @override_settings(OFFLINE_MANAGED_DEVICES=True)
     def test_pages_include_capture_hooks_and_cache_script(self):

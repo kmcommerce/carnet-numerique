@@ -148,12 +148,12 @@ def signup_view(request):
                     # Set password and generate OTP
                     otp = patient.generate_otp("signup", password)
                     if not otp:
-                        return render(request, "patient_portal/signup.html", {"error": "Wait before requesting another code."})
+                        return render(request, "patient_portal/signup.html", {"error": t("err.sms_wait"), "phone_value": phone_value, "code_value": code_value})
 
                     from common.sms import send_sms
                     message = t("sms_otp_signup", code=otp)
                     if not send_sms(patient.phone, message):
-                        return render(request, "patient_portal/signup.html", {"error": "Verification delivery unavailable."})
+                        return render(request, "patient_portal/signup.html", {"error": t("err.sms_delivery"), "phone_value": phone_value, "code_value": code_value})
 
                     # Store patient_id in session for the OTP verify step
                     request.session["signup_patient_id"] = patient.id
@@ -225,7 +225,7 @@ def resend_otp_view(request):
     request.session["signup_challenge"] = str(patient.portal_otp_challenge)
     if not send_sms(patient.phone, message):
         from django.contrib import messages
-        messages.error(request, "Verification delivery unavailable.")
+        messages.error(request, t("err.sms_delivery"))
         return redirect("patient_portal:verify_otp")
 
     from django.contrib import messages
