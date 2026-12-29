@@ -45,7 +45,7 @@ class VisitViewSet(viewsets.ModelViewSet):
         qs = visit_queryset(self.request.user)
         patient_id = self.request.query_params.get("patient_id")
         facility_id = self.request.query_params.get("facility_id")
-        q = (self.request.query_params.get("q") or "").strip()
+        q = (self.request.query_params.get("q", self.request.query_params.get("search", "")) or "").strip()
 
         if patient_id:
             try:

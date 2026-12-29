@@ -63,8 +63,9 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/sw.js")
         body = r.content.decode()
         self.assertIn("/offline/patient/", body)
-        self.assertIn("carnet-shell-v6", body)
+        self.assertIn("carnet-shell-v7", body)
 
+    @override_settings(OFFLINE_MANAGED_DEVICES=True)
     def test_pages_include_capture_hooks_and_cache_script(self):
         user = get_user_model().objects.create_user(username="cap-user", password="x")
         facility = Facility.objects.create(
@@ -81,6 +82,11 @@ class OfflineReadShellTests(TestCase):
         self.client.cookies["django_language"] = "en"
         self.client.force_login(user)
 
+        from common.models import OfflineDevice
+        from common.vault import device_digest
+        self.client.cookies["carnet_device"] = "synthetic-cache-device"
+        OfflineDevice.objects.create(user=user, facility=facility, label="QA",
+            token_digest=device_digest("synthetic-cache-device"), approved=True)
         r = self.client.get("/home/")
         home_body = r.content.decode()
         self.assertIn("js/read-cache", home_body)

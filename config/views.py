@@ -118,12 +118,10 @@ def home(request):
 def patient_detail(request, patient_id):
     patient = get_object_or_404(patient_queryset(request.user), pk=patient_id)
 
-    visits = visit_queryset(request.user).filter(patient=patient).select_related("facility", "staff").prefetch_related(
-        "prescriptions", "lab_results"
-    ).order_by("-visit_date")[:30]
+    visits = visit_queryset(request.user).filter(patient=patient).select_related("facility", "staff").order_by("-visit_date", "-pk")[:30]
     prescriptions = (
         Prescription.objects
-        .filter(visit__in=visit_queryset(request.user).filter(patient=patient))
+        .filter(visit__in=visit_queryset(request.user).filter(patient=patient), is_test_data=patient.is_test_data)
         .select_related("visit")
         .order_by("-visit__visit_date", "-created_at")[:20]
     )
@@ -319,7 +317,6 @@ def contact_view(request):
 
     return render(request, "contact.html")
 
-from urllib.parse import urlparse
 
 def landing_view(request):
     if request.user.is_authenticated:
@@ -354,10 +351,7 @@ def set_language_simple(request, code):
     if code not in langs:
         code = settings.LANGUAGE_CODE
     next_url = request.GET.get("next") or request.META.get("HTTP_REFERER") or "/"
-    parsed = urlparse(next_url)
-    if parsed.netloc and parsed.netloc != request.get_host():
-        next_url = "/"
-    elif not parsed.netloc and not next_url.startswith("/"):
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         next_url = "/"
     response = redirect(next_url)
     response.set_cookie(
@@ -365,6 +359,7 @@ def set_language_simple(request, code):
         code,
         max_age=365 * 24 * 60 * 60,
         samesite="Lax",
+        secure=settings.LANGUAGE_COOKIE_SECURE,
     )
     return response
 

@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Admin — Carnet Numérique{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=10">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=12">
     <style>
         body { background: #f4f5f7; margin: 0; }
         .admin-shell {
@@ -59,6 +59,7 @@
         }
         .admin-main {
             flex: 1;
+            min-width: 0;
             padding: 32px 40px;
             overflow-y: auto;
         }
@@ -66,15 +67,15 @@
         @media (max-width: 768px) {
             .admin-shell { flex-direction: column; }
             .admin-sidebar { width: 100%; padding: 12px 0; }
-            .admin-sidebar nav { display: flex; overflow-x: auto; }
-            .admin-sidebar nav a { padding: 10px 16px; white-space: nowrap; }
+            .admin-sidebar nav { display: flex; flex-wrap: wrap; gap: 2px; }
+            .admin-sidebar nav a { padding: 10px 12px; }
             .admin-main { padding: 16px; }
         }
     
         /* Stats grid */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 16px;
             margin-bottom: 24px;
         }
@@ -227,7 +228,7 @@
         }
         @media (max-width: 600px) {
             .form-grid-2 { grid-template-columns: 1fr; }
-            .stats-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         }
 
         /* Required */
@@ -235,24 +236,45 @@
         .muted { color: #6b7280; }
         .small { font-size: 12px; }
 
+
+        .admin-navigation summary { cursor:pointer; padding:8px 20px; color:white; font-weight:600; }
+        .admin-main .card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+        .admin-main .data-table th, .admin-main .data-table td { display: table-cell; }
+        .admin-dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+        .admin-main .table-scroll { max-width:100%; overflow-x:auto; }
+        .admin-main .stat-card { min-width:0; overflow-wrap:anywhere; }
+        @media (max-width: 1000px) {
+            .admin-main .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .admin-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:0; }
+            .admin-main .data-table { display:block; overflow-x:auto; max-width:100%; }
+        }
+        @media (max-width: 600px) {
+            .admin-main { padding:12px; }
+            .admin-main .card { padding:16px; }
+            .admin-main .stat-card { padding:12px; }
+            .admin-main .stat-card .value { font-size:25px; }
+            .admin-main .btn { white-space:normal; }
+        }
     </style>
 </head>
 <body>
 {% if IS_STAGING %}<div role="status" style="background:#ffdb70;color:#291b00;padding:10px;text-align:center;font-weight:bold">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
     <div class="admin-shell">
         <aside class="admin-sidebar">
-            <a href="/admin-portal/" class="brand">⚙️ Carnet Admin</a>
-            <nav>
-                <a href="/admin-portal/" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
+            <a href="/admin-portal/" class="brand">Carnet Admin</a>
+            <details open class="admin-navigation"><summary>Navigation</summary>
+            <nav aria-label="Administration">
+                <a href="/admin-portal/" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
                 <a href="{% url 'admin_portal:owner_list' %}">Facility owners</a>
-                <a href="/admin-portal/staff/" class="{% if request.resolver_match.url_name == 'staff_list' %}active{% endif %}">👥 Staff</a>
-                <a href="/admin-portal/patients/" class="{% if request.resolver_match.url_name == 'admin_patients_list' %}active{% endif %}">👤 Patients</a>
-                <a href="/admin-portal/facilities/" class="{% if request.resolver_match.url_name == 'facility_list' %}active{% endif %}">🏥 Facilities</a>
-                <a href="/admin-portal/reports/">📈 Reports</a>
-                <a href="/admin/" target="_blank">🗄️ Django Admin ↗</a>
-                <a href="/" target="_blank">🏥 Staff Portal ↗</a>
-                <a href="/patient/" target="_blank">👤 Patient Portal ↗</a>
+                <a href="/admin-portal/staff/" class="{% if request.resolver_match.url_name == 'staff_list' %}active{% endif %}">Staff</a>
+                <a href="/admin-portal/patients/" class="{% if request.resolver_match.url_name == 'admin_patients_list' %}active{% endif %}">Patients</a>
+                <a href="/admin-portal/facilities/" class="{% if request.resolver_match.url_name == 'facility_list' %}active{% endif %}">Facilities</a>
+                <a href="/admin-portal/reports/">Reports</a>
+                <a href="/admin/" target="_blank">Django Admin ↗</a>
+                <a href="/" target="_blank">Staff Portal (read-only) ↗</a>
+                <a href="/patient/" target="_blank">Patient Portal ↗</a>
             </nav>
+            </details>
             <div class="sidebar-user">
                 Signed in as <strong>{{ user.get_full_name|default:user.username }}</strong><br>
                 <form method="post" action="/admin-portal/logout/" style="display:inline; margin:0; padding:0;"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">Log out</button></form>
@@ -262,7 +284,7 @@
         <main class="admin-main">
             {% if user.user_profile.test_mode %}
                 <div style="background: #fdf3d8; color: #8a5a00; padding: 12px 16px; text-align: center; font-weight: 600; border-bottom: 2px solid #f0d896; margin-bottom: 20px; border-radius: 6px;">
-                    ⚠️ TEST MODE — All your changes are marked as temporary test data. Admin can review and clean up.
+                    TEST MODE — All your changes are marked as temporary test data. Admin can review and clean up.
                 </div>
             {% endif %}
             {% if messages %}

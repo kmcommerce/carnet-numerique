@@ -1,0 +1,5 @@
+{% load static %}<!doctype html>
+<html lang="{{ lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }} — Carnet Numérique</title><link rel="stylesheet" href="{% static 'css/app.css' %}"></head>
+<body><header class="app-header"><a class="brand" href="{{ return_url }}">Carnet Numérique</a></header>
+<main class="app-main"><section class="card"><p class="muted">{{ status }}</p><h1>{{ title }}</h1><p>{{ description }}</p><a class="btn btn-primary" href="{{ return_url }}">{{ return_label }}</a></section></main></body></html>

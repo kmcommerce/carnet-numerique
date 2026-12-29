@@ -485,3 +485,9 @@ items require review; do not silently retry with a newly generated UUID.
 Patient and visit read/write requests require active clinical staff and scoped patient access; platform reports require superuser. Direct patient and visit writes and the five batch kinds use an actor-, scope- and request-bound UUID receipt. A changed payload or a different actor using the same UUID is rejected (direct API HTTP 409; batch item status error). Existing legacy UUIDs require reconciliation. Use the exact payload when retrying. For offline parent records send the parent first and use patient_client_uuid or visit_client_uuid instead of a numeric ID on the dependent record. The managed-device lease endpoint is opt-in and session-authenticated; offline batch clients send X-Carnet-Scope with their lease scope. Patient portal login requires OTP verification and password reset revokes old patient tokens. See CRITICAL_HARDENING.md.
 
 Signup returns a challenge UUID; provide it with phone and otp when calling /api/v1/patients/auth/verify-otp/. Offline device enrollment is requested through /offline-device/ and approved by a platform administrator. The lease and scope are valid only for the individually approved browser enrollment.
+
+Patient and encounter list searches also accept `search` as an alias for
+`q` (including patient lookup). If both parameters are provided, explicit
+`q` takes precedence, including an empty value. Existing clinic and patient
+access filters apply before search. Interactive API schema/Swagger is not
+exposed during the pilot.

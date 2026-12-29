@@ -108,7 +108,7 @@
                     <div class="field"><label>{% tr "intake.result_date" %}</label><input type="datetime-local" name="lab_results-__prefix__-result_date" id="id_lab_results-__prefix__-result_date"></div>
                 </div>
                 <div class="field"><label>{% tr "intake.lab_source" %}</label><input type="text" maxlength="200" name="lab_results-__prefix__-reported_source" id="id_lab_results-__prefix__-reported_source"></div>
-                <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="lab_results-__prefix__-notes" id="id_lab_results-__prefix__-notes" placeholder="optional"></div>
+                <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="lab_results-__prefix__-notes" id="id_lab_results-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
                 <input type="hidden" name="lab_results-__prefix__-id" id="id_lab_results-__prefix__-id">
             </div>
         </template>
@@ -172,8 +172,8 @@
     {{ formset.management_form }}
     {% endif %}
 
-    <h2>Vaccinations</h2>
-    <p class="muted small">Optional — vaccines given during this visit.</p>
+    <h2>{% tr "detail.vaccinations" %}</h2>
+    <p class="muted small">{% tr "intake.vaccine_help" %}</p>
     <div data-formset="vaccinations">
         {{ vacc_formset.management_form }}
         <div data-rows>
@@ -182,35 +182,35 @@
                     {{ vf.id }}
                     <div class="form-grid-4">
                         <div class="field">
-                            <label>Vaccine</label>
+                            <label>{% tr "detail.vaccine" %}</label>
                             {{ vf.vaccine_name }}
                             {% if vf.vaccine_name.errors %}<div class="error">{{ vf.vaccine_name.errors }}</div>{% endif %}
                         </div>
                         <div class="field">
-                            <label>Date given</label>
+                            <label>{% tr "intake.vaccine_date" %}</label>
                             {{ vf.date_given }}
                             {% if vf.date_given.errors %}<div class="error">{{ vf.date_given.errors }}</div>{% endif %}
                         </div>
                         <div class="field">
-                            <label>Dose</label>
+                            <label>{% tr "detail.dose" %}</label>
                             {{ vf.dose_number }}
                         </div>
                         <div class="field">
-                            <label>Notes</label>
+                            <label>{% tr "visit.notes_short" %}</label>
                             {{ vf.notes }}
                         </div>
                     </div>
                 </div>
             {% endfor %}
         </div>
-        <button type="button" class="btn btn-secondary" data-add-row>+ Add another vaccine</button>
+        <button type="button" class="btn btn-secondary" data-add-row>{% tr "intake.add_vaccine" %}</button>
         <template data-template>
             <div class="formset-row">
                 <div class="form-grid-4">
-                    <div class="field"><label>Vaccine</label><input type="text" name="vaccinations-__prefix__-vaccine_name" id="id_vaccinations-__prefix__-vaccine_name" placeholder="e.g. 'BCG'"></div>
-                    <div class="field"><label>Date given</label><input type="date" name="vaccinations-__prefix__-date_given" id="id_vaccinations-__prefix__-date_given"></div>
-                    <div class="field"><label>Dose</label><input type="number" name="vaccinations-__prefix__-dose_number" id="id_vaccinations-__prefix__-dose_number" min="1" placeholder="dose"></div>
-                    <div class="field"><label>Notes</label><input type="text" name="vaccinations-__prefix__-notes" id="id_vaccinations-__prefix__-notes" placeholder="optional"></div>
+                    <div class="field"><label>{% tr "detail.vaccine" %}</label><input type="text" name="vaccinations-__prefix__-vaccine_name" id="id_vaccinations-__prefix__-vaccine_name" placeholder="e.g. 'BCG'"></div>
+                    <div class="field"><label>{% tr "intake.vaccine_date" %}</label><input type="date" name="vaccinations-__prefix__-date_given" id="id_vaccinations-__prefix__-date_given"></div>
+                    <div class="field"><label>{% tr "detail.dose" %}</label><input type="number" name="vaccinations-__prefix__-dose_number" id="id_vaccinations-__prefix__-dose_number" min="1" placeholder="{% tr 'detail.dose' %}"></div>
+                    <div class="field"><label>{% tr "visit.notes_short" %}</label><input type="text" name="vaccinations-__prefix__-notes" id="id_vaccinations-__prefix__-notes" placeholder="{% tr 'visit.placeholder_optional' %}"></div>
                 </div>
                 <input type="hidden" name="vaccinations-__prefix__-id" id="id_vaccinations-__prefix__-id">
             </div>

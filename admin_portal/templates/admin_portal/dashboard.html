@@ -5,7 +5,7 @@
 <h1>Dashboard</h1>
 
 <!-- Top stat cards -->
-<div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="stats-grid">
     <div class="stat-card">
         <div class="label">Total patients</div>
         <div class="value">{{ total_patients }}</div>
@@ -31,7 +31,7 @@
 <!-- Facilities needing attention -->
 {% if pending_facilities %}
 <div class="card" style="border-left: 4px solid var(--warning);">
-    <h2>⚠️ Facilities pending approval ({{ pending_facilities_count }})</h2>
+    <h2>Facilities pending approval ({{ pending_facilities_count }})</h2>
     <p class="muted small">These facilities cannot record visits until approved.</p>
     <table class="data-table">
         <thead>
@@ -59,7 +59,7 @@
 </div>
 {% endif %}
 
-<div class="grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+<div class="admin-dashboard-grid">
     <!-- Top diagnoses -->
     <div class="card">
         <h2>Top diagnoses (last 30 days)</h2>
@@ -123,11 +123,11 @@
 <div class="card">
     <h2>Quick actions</h2>
     <p style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0;">
-        <a href="/admin-portal/patients/" class="btn btn-primary">👤 View patients</a>
-        <a href="/admin-portal/facilities/create/" class="btn btn-secondary">🏥 Add facility</a>
-        <a href="/admin-portal/staff/create/" class="btn btn-secondary">👥 Add staff</a>
-        <a href="/admin-portal/reports/" class="btn btn-secondary">📈 Reports</a>
-        <a href="/admin/" target="_blank" class="btn btn-secondary">🗄️ Django Admin ↗</a>
+        <a href="/admin-portal/patients/" class="btn btn-primary">View patients</a>
+        <a href="/admin-portal/facilities/create/" class="btn btn-secondary">Add facility</a>
+        <a href="/admin-portal/staff/create/" class="btn btn-secondary">Add staff</a>
+        <a href="/admin-portal/reports/" class="btn btn-secondary">Reports</a>
+        <a href="/admin/" target="_blank" class="btn btn-secondary">Django Admin ↗</a>
     </p>
 </div>
 

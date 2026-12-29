@@ -31,7 +31,7 @@ class PatientViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = patient_queryset(self.request.user)
-        q = (self.request.query_params.get("q") or "").strip()
+        q = (self.request.query_params.get("q", self.request.query_params.get("search", "")) or "").strip()
         if not q:
             return qs
 

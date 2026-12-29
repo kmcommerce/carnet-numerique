@@ -155,9 +155,15 @@ class StaffOfflineAssetsTests(APITestCase):
         )
         PatientAccess.objects.create(patient=self.patient, facility=self.facility)
 
+    @override_settings(OFFLINE_MANAGED_DEVICES=True)
     def test_home_has_offline_assets(self):
         self.client.cookies["django_language"] = "en"
         self.client.force_login(self.user)
+        from common.models import OfflineDevice
+        from common.vault import device_digest
+        self.client.cookies["carnet_device"] = "synthetic-assets-device"
+        OfflineDevice.objects.create(user=self.user, facility=self.facility, label="QA",
+            token_digest=device_digest("synthetic-assets-device"), approved=True)
         r = self.client.get("/home/")
         b = r.content.decode()
         self.assertIn('name="csrf-token"', b)

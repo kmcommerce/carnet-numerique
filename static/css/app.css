@@ -482,3 +482,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 @media (max-width: 440px) {
     .public-social { flex-direction: column; }
 }
+
+/* Clinical record: full text is never hidden at mobile widths. */
+.record-jump { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+.record-jump a { padding:8px 12px; background:#e7f2ef; color:#155344; border-radius:8px; font-weight:600; text-decoration:none; }
+.clinical-record > div { min-width:0; }
+.clinical-record .record-row { flex-wrap:wrap; gap:8px; }
+.clinical-record .record-label { font-size:13px; color:#45645b; margin:12px 0 0; }
+.clinical-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+
+@media (min-width: 801px) { .clinical-record { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }

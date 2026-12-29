@@ -281,3 +281,89 @@ class RoleSecurityTests(TestCase):
         staff.refresh_from_db()
         self.assertTrue(staff.activation_required)
         self.assertFalse(staff.user.is_active)
+
+    def test_clinical_history_is_complete_and_scoped(self):
+        from vaccinations.models import Vaccination
+        nurse = self.staff("nurse")
+        note = "Synthetic observation " + "full notes " * 30
+        self.visit.notes = note
+        self.visit.diagnosis = "Synthetic diagnosis " + "full diagnosis " * 10
+        self.visit.save()
+        hidden = Visit.objects.create(patient=self.patient, facility=self.b,
+                                      visit_date=timezone.now(), notes="PRIVATE CLINIC B NOTE")
+        Prescription.objects.create(visit=hidden, drug_name="PRIVATE CLINIC B MED")
+        Prescription.objects.create(visit=self.visit, drug_name="Synthetic prescription", notes="Prescription instruction")
+        Vaccination.objects.create(patient=self.patient, visit=self.visit, vaccine_name="Synthetic vaccine",
+                                   date_given=timezone.localdate(), notes="Synthetic vaccination note")
+        self.outside.notes = "UNRELATED PATIENT NOTE"; self.outside.save()
+        LabResult.objects.create(visit=self.visit, test_name="Synthetic lab", reported_source="Synthetic source")
+        for user in (nurse.user, self.staff("doctor").user):
+            self.login(user)
+            response = self.client.get(f"/patients/{self.patient.pk}/")
+            self.assertContains(response, note.strip())
+            self.assertContains(response, self.visit.diagnosis.strip())
+            for value in ("Synthetic prescription", "Prescription instruction", "Synthetic vaccine",
+                          "Synthetic vaccination note", "Synthetic lab", "Synthetic source"):
+                self.assertContains(response, value)
+            for value in ("PRIVATE CLINIC B NOTE", "PRIVATE CLINIC B MED", "UNRELATED PATIENT NOTE"):
+                self.assertNotContains(response, value)
+            self.assertContains(response, "/visits/new/?patient_id=")
+            self.assertEqual(self.client.get(f"/patients/{self.other.pk}/").status_code, 404)
+
+    @override_settings(ADMIN_MFA_REQUIRED=False, OFFLINE_MANAGED_DEVICES=True)
+    def test_admin_read_only_and_no_offline_initialization(self):
+        self.login(self.admin)
+        for path in ("/home/", f"/patients/{self.patient.pk}/"):
+            response = self.client.get(path)
+            self.assertContains(response, "Read-only administrator view")
+            self.assertNotContains(response, 'href="/patients/new/"')
+            self.assertNotContains(response, 'href="/visits/new/')
+            self.assertNotContains(response, 'action="/patients/')
+            self.assertNotContains(response, "js/offline-sync.js")
+            self.assertNotContains(response, "js/read-cache.js")
+        for path in ("/patients/new/", f"/visits/new/?patient_id={self.patient.pk}", "/api/v1/offline-lease/"):
+            self.assertEqual(self.client.get(path).status_code, 403)
+
+    @override_settings(OFFLINE_MANAGED_DEVICES=True)
+    def test_only_approved_clinician_loads_offline_scripts(self):
+        from common.models import OfflineDevice
+        from common.vault import device_digest
+        doctor = self.staff("doctor")
+        self.login(doctor.user)
+        self.assertNotContains(self.client.get("/home/"), "js/offline-sync.js")
+        self.client.cookies["carnet_device"] = "synthetic-device-token"
+        device = OfflineDevice.objects.create(user=doctor.user, facility=self.a, label="QA",
+                                             token_digest=device_digest("synthetic-device-token"), approved=True)
+        self.assertContains(self.client.get("/home/"), "js/offline-sync.js")
+        self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 200)
+        device.approved = False; device.save()
+        self.assertNotContains(self.client.get("/home/"), "js/offline-sync.js")
+        self.assertEqual(self.client.get("/api/v1/offline-lease/").status_code, 403)
+
+    def test_search_alias_respects_scope_and_explicit_q_precedence(self):
+        doctor = self.staff("doctor")
+        self.login(doctor.user)
+        for endpoint in ("/api/v1/patients/", "/api/v1/visits/"):
+            canonical = self.client.get(endpoint, {"q": "Synthetic"}).json()
+            self.assertEqual(canonical["count"], 1)
+            self.assertEqual(self.client.get(endpoint, {"search": "Synthetic"}).json()["results"], canonical["results"])
+            self.assertEqual(self.client.get(endpoint, {"search": "Unrelated"}).json()["count"], 0)
+            self.assertEqual(self.client.get(endpoint, {"q": "Unrelated", "search": "Synthetic"}).json()["count"], 0)
+
+    @override_settings(ADMIN_MFA_REQUIRED=False, LANGUAGE_COOKIE_SECURE=True, DEBUG=False)
+    def test_admin_english_cookie_and_generic_errors(self):
+        self.login(self.admin)
+        response = self.client.get("/language/fr/?next=/admin-portal/", secure=True)
+        self.assertTrue(response.cookies["django_language"]["secure"])
+        self.assertEqual(response.cookies["django_language"]["samesite"], "Lax")
+        response = self.client.get("/admin-portal/", secure=True)
+        self.assertEqual(response.headers["Content-Language"], "en")
+        self.assertContains(response, "Dashboard")
+        self.assertEqual(self.client.cookies["django_language"].value, "fr")
+        response = self.client.get("/admin-portal/not-a-real-page/", secure=True)
+        self.assertContains(response, "Page not found", status_code=404)
+        response = self.client.get("/not-a-real-page/", secure=True)
+        self.assertContains(response, "Page introuvable", status_code=404)
+        self.assertIn("Content-Security-Policy-Report-Only", response.headers)
+        self.assertNotIn("Content-Security-Policy", response.headers)
+        self.assertIn("no-store", response.headers["Cache-Control"])

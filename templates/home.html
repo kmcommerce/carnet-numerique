@@ -8,8 +8,9 @@
     <h1>{{ welcome }}</h1>
     <p>{% now "l, j F Y" %}</p>
   </div>
-  <a href="{% url 'patient_new' %}" class="btn hero-action">{% tr "staff.home.register_new" %}</a>
+  {% if ui_can_register %}<a href="{% url 'patient_new' %}" class="btn hero-action">{% tr "staff.home.register_new" %}</a>{% endif %}
 </section>
+{% if user.is_superuser %}<div class="alert alert-info">{% tr "detail.admin_read_only" %} <a href="{% url 'admin_portal:dashboard' %}">{% tr "landing.admin" %}</a></div>{% endif %}
 {% if not is_search %}
 <div class="stats-grid">
   <div class="stat-card stat-teal"><span>{% tr "staff.home.todays_visits" %}</span><strong>{{ today_visit_count }}</strong></div>

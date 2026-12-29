@@ -49,10 +49,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.PilotSecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     
-    "django.middleware.locale.LocaleMiddleware",
+    "config.middleware.PortalLocaleMiddleware",
     "config.middleware.LanguageGateMiddleware","django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -75,6 +76,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
                 "common.staging.context",
+                "common.ui.capabilities",
             ],
         },
     },
@@ -195,6 +197,7 @@ if not DEBUG:
     _cookies_secure = os.getenv("SECURE_COOKIES", "True").lower() in ("1", "true", "yes")
     SESSION_COOKIE_SECURE = _cookies_secure
     CSRF_COOKIE_SECURE = _cookies_secure
+    LANGUAGE_COOKIE_SECURE = _cookies_secure
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Trust the reverse proxy's X-Forwarded-Proto header (set by Caddy in prod).

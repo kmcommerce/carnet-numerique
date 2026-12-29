@@ -27,3 +27,22 @@ test("vault encrypts records, isolates scopes, and locks without deleting cipher
   await assert.rejects(vault.unseal(encrypted,"id"));
   assert(encrypted.cipher.length>0);
 });
+
+test("no scope or denied lease never produces a background retry storm", async () => {
+  const storage = () => { const m = new Map(); return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}; };
+  const sessionStorage=storage(), localStorage=storage(), document={cookie:""};
+  const window={crypto:webcrypto,indexedDB:{},addEventListener:()=>{}};
+  let requests=0;
+  const context={window,document,sessionStorage,localStorage,crypto:webcrypto,TextEncoder,TextDecoder,
+    Uint8Array,atob,navigator:{onLine:true},location:{pathname:"/offline/"},
+    fetch:async()=>{requests++;return {ok:false,status:403};}};
+  vm.runInNewContext(fs.readFileSync("static/js/vault.js","utf8"),context);
+  const vault=window.CarnetVault;
+  await assert.rejects(vault.ready());
+  assert.equal(requests,0);
+  document.cookie="carnet_scope=scopeA";
+  await assert.rejects(vault.ready());
+  await assert.rejects(vault.ready());
+  assert.equal(requests,1);
+  assert.equal(vault.available(),false);
+});
