@@ -7,7 +7,7 @@
 
 
 <!-- Live stats -->
-<div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 24px;">
+<div class="cn-report-grid stats-grid">
     <div class="stat-card">
         <div class="label">Consented patients</div>
         <div class="value">{{ consented_patients }}</div>
@@ -31,23 +31,23 @@
     <p class="muted small">All reports contain anonymized data only — no names, phone numbers, or IDs.</p>
 
     {% for report in reports %}
-        <div style="padding: 20px 0; border-bottom: 1px solid var(--border);">
-            <div style="display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap;">
-                <div style="flex: 1;">
-                    <h3 style="margin: 0 0 4px;">{{ report.name }}</h3>
-                    <p class="muted small" style="margin: 0;">{{ report.description }}</p>
+        <div class="cn-report-row">
+            <div class="cn-report-layout">
+                <div class="cn-flex-fill">
+                    <h3 class="cn-report-title">{{ report.name }}</h3>
+                    <p class="cn-margin-0 muted small">{{ report.description }}</p>
                 </div>
 
-                <form method="post" action="/admin-portal/reports/{{ report.slug }}/download/" style="display: flex; gap: 8px; align-items: end;">
+                <form method="post" action="/admin-portal/reports/{{ report.slug }}/download/" class="cn-report-form">
                     {% csrf_token %}
                     {% if report.supports_date_filter %}
-                        <div class="field" style="margin: 0; min-width: 140px;">
-                            <label style="font-size: 11px;">From</label>
-                            <input type="date" name="from" style="padding: 6px 8px; font-size: 13px;">
+                        <div class="cn-report-date field">
+                            <label class="cn-report-date-label">From</label>
+                            <input type="date" name="from" class="cn-report-date-input">
                         </div>
-                        <div class="field" style="margin: 0; min-width: 140px;">
-                            <label style="font-size: 11px;">To</label>
-                            <input type="date" name="to" style="padding: 6px 8px; font-size: 13px;">
+                        <div class="cn-report-date field">
+                            <label class="cn-report-date-label">To</label>
+                            <input type="date" name="to" class="cn-report-date-input">
                         </div>
                     {% endif %}
                     <button type="submit" class="btn btn-primary btn-sm" {% if not user.is_superuser %}disabled{% endif %}>

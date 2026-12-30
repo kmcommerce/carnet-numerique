@@ -11,6 +11,7 @@
     <meta name="csrf-token" content="{{ csrf_token }}">
     <link rel="stylesheet" href="{% static 'css/staff-base.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'css/qa-round3.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/csp-components.css' %}?v=1">
 </head>
 <body>
 {% if IS_STAGING %}<div role="status" class="staging-banner">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
@@ -48,13 +49,7 @@
         {% block public_social %}{% endblock %}
         {% tr "footer.text" %}
     </footer>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
-  });
-}
-</script>
+<script src="{% static 'js/service-worker-register.js' %}?v=1"></script>
 {% if user.is_authenticated %}
 <script src="{% static 'js/vault.js' %}?v=7" data-lease-enabled="{{ ui_offline_ready|yesno:'true,false' }}"></script>
 {% if ui_offline_ready %}
@@ -62,16 +57,8 @@ if ("serviceWorker" in navigator) {
 <script src="{% static 'js/offline-sync.js' %}"></script>
 <script src="{% static 'js/read-cache.js' %}"></script>
 {% endif %}
-<script>
-(function () {
-  var f = document.getElementById("logout-form");
-  if (!f) return;
-  f.addEventListener("submit", function (ev) {
-    if (window.CarnetVault) CarnetVault.lock();
-    // Encrypted pending entries remain available to this same staff account upon reauthentication.
-  });
-})();
-</script>
+<script src="{% static 'js/staff-logout.js' %}?v=1"></script>
 {% endif %}
+<script src="{% static 'js/form-actions.js' %}?v=1"></script>
 </body>
 </html>

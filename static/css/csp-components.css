@@ -1,0 +1,44 @@
+/* Former inline declarations, named for their UI purpose. */
+.cn-about-heading { margin:0 0 12px; }
+.cn-bottom-20 { margin-bottom: 20px; }
+.cn-bottom-24 { margin-bottom: 24px; }
+.cn-center { text-align: center; }
+.cn-center-top-16 { text-align:center; margin-top:16px; }
+.cn-center-top-8 { text-align:center; margin-top:8px; }
+.cn-clinical-heading { font-weight: 600; color: var(--primary-dark); }
+.cn-clinical-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.cn-encounter-row { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.cn-error-list { margin:0; padding-left:18px; }
+.cn-flex-fill { flex: 1; }
+.cn-honeypot { position: absolute; left: -9999px; opacity: 0; }
+.cn-import-error-list { margin: 0; padding-left: 16px; font-size: 13px; }
+.cn-import-grid { grid-template-columns: repeat(2, 1fr); margin-bottom: 24px; }
+.cn-import-preview { padding: 0; overflow: hidden; }
+.cn-import-preview-errors { margin: 4px 0 0 16px; padding: 0; font-size: 12px; color: var(--danger); }
+.cn-margin-0 { margin:0; }
+input.cn-otp-entry, .field input.cn-otp-entry { font-size: 24px; letter-spacing: 8px; text-align: center; }
+.cn-qr-card { text-align: center; padding: 40px 20px; }
+.cn-qr-code { font-size: 24px; font-weight: 700; letter-spacing: 1px; color: var(--primary-dark); margin-top: 4px; }
+.cn-qr-large { image-rendering: pixelated; border: 2px solid var(--border); padding: 12px; border-radius: 12px; background: #fff; }
+.cn-qr-name { font-size: 18px; font-weight: 600; }
+.cn-qr-small { image-rendering: pixelated; border: 1px solid var(--border); padding: 8px; border-radius: 8px; background: #fff; }
+.cn-report-date { margin: 0; min-width: 140px; }
+.field input.cn-report-date-input { padding: 6px 8px; font-size: 13px; }
+.field label.cn-report-date-label { font-size: 11px; }
+.cn-report-form { display: flex; gap: 8px; align-items: end; }
+.cn-report-grid { grid-template-columns: repeat(3, 1fr); margin-bottom: 24px; }
+.cn-report-layout { display: flex; justify-content: space-between; align-items: start; gap: 16px; flex-wrap: wrap; }
+.cn-report-row { padding: 20px 0; border-bottom: 1px solid var(--border); }
+.cn-report-title { margin: 0 0 4px; }
+.cn-reset-alert { margin: 20px 0; }
+.cn-reset-password { font-size: 20px; font-family: monospace; background: #fff; padding: 12px; border-radius: 6px; letter-spacing: 2px; }
+.cn-semibold { font-weight: 600; }
+.cn-top-0 { margin-top: 0; }
+.cn-top-12 { margin-top: 12px; }
+.cn-top-16 { margin-top: 16px; }
+.cn-top-24 { margin-top: 24px; }
+.cn-top-32 { margin-top: 32px; }
+.cn-top-4 { margin-top: 4px; }
+.cn-top-8 { margin-top: 8px; }
+.cn-uppercase { text-transform: uppercase; }
+@media (max-width: 540px) { .cn-report-form { flex-wrap: wrap; } .cn-report-date { min-width: 0; flex: 1 1 140px; } }

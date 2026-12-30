@@ -1,25 +1,36 @@
-const CACHE_NAME = "carnet-shell-v8";
+const CACHE_NAME = "carnet-shell-v9";
 const OFFLINE_URL = "/offline/";
 const PATIENT_SHELL = "/offline/patient/";
 const SHELL_PATHS = [OFFLINE_URL, PATIENT_SHELL];
 const PATIENT_PATH_RE = /^\/patients\/\d+\/$/;
 
-async function cacheOfflinePatientShell(cache) {
-  try {
-    const res = await fetch(PATIENT_SHELL, { credentials: "omit" });
-    if (!res.ok) return;
-    await cache.put(PATIENT_SHELL, res.clone());
-    const text = await res.text();
-    const urls = Array.from(text.matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)).map((m) => m[1]);
-    await Promise.all(urls.map((u) => cache.add(u).catch(() => {})));
-  } catch (e) {}
+// Cache each anonymous shell and its same-origin static dependencies as a unit.
+async function cacheShell(cache, path) {
+  // Same-origin credentials let the staging HTTP Basic gateway authorize assets.
+  // The dedicated views return only generic HTML; reject redirects and other pages.
+  const res = await fetch(path, { credentials: "same-origin", cache: "no-store" });
+  if (!res.ok || res.redirected || res.headers.get("X-Carnet-Offline-Shell") !== "generic" ||
+      !res.headers.get("Content-Type")?.includes("text/html")) {
+    throw new Error("Offline shell unavailable");
+  }
+  const html = await res.clone().text();
+  const urls = Array.from(html.matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)).map((m) => m[1]);
+  await Promise.all(urls.map(async (url) => {
+    const asset = await fetch(url, { credentials: "same-origin" });
+    const contentType = asset.headers.get("Content-Type") || "";
+    if (!asset.ok || asset.redirected || !/^(text\/css|text\/javascript|application\/javascript)(?:;|$)/i.test(contentType)) {
+      throw new Error("Offline shell asset unavailable");
+    }
+    await cache.put(url, asset);
+  }));
+  await cache.put(path, res);
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.add(new Request(OFFLINE_URL, { credentials: "omit" }));
-    await cacheOfflinePatientShell(cache);
+    // A failed asset fetch must not replace a previously usable offline shell.
+    await Promise.all(SHELL_PATHS.map((path) => cacheShell(cache, path)));
     await self.skipWaiting();
   })());
 });

@@ -13,7 +13,7 @@
     <div class="staff-filters">
         <div class="field">
             <label for="region">Region</label>
-            <select name="region" id="region" onchange="this.form.submit()">
+            <select name="region" id="region" data-submit-on-change>
                 <option value="">All regions</option>
                 {% for code, label in regions %}
                     <option value="{{ code }}" {% if selected_region == code %}selected{% endif %}>{{ label }}</option>

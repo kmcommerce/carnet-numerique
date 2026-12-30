@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load static %}
 {% load i18n_extras %}
 {% block title %}{{ patient.last_name }} {{ patient.first_name }} — Carnet Numérique{% endblock %}
 {% block content %}
 
-<div class="page-head">
+<div class="page-head" data-cache-patient-id="{{ patient.id }}">
     <div>
         <h1>{{ patient.last_name }} {{ patient.first_name }}</h1>
         <p class="muted">
@@ -59,10 +60,9 @@
                     {% if patient.consent_cannot_reason %}— {% tr_choice "consent_reason" patient.consent_cannot_reason %}{% endif %}.
                     {% tr "detail.care_proceed" %}
                 </div>
-                {% if ui_can_consent %}<form method="post" action="/patients/{{ patient.id }}/consent/" class="consent-record-form">
+                {% if ui_can_consent %}<form method="post" action="/patients/{{ patient.id }}/consent/" class="consent-record-form" data-confirm="{% tr 'detail.confirm_consent' %}">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-primary"
-                            onclick="return confirm('{% tr "detail.confirm_consent" %}');">
+                    <button type="submit" class="btn btn-primary">
                         {% tr "detail.record_consent" %}
                     </button>
                 </form>{% endif %}
@@ -118,11 +118,5 @@
     </div>
 </div>
 
-<script>
-window.addEventListener("load", function () {
-  if (window.CarnetCache && CarnetCache.capturePatientSnapshot) {
-    CarnetCache.capturePatientSnapshot({{ patient.id }}).catch(function () {});
-  }
-});
-</script>
+<script src="{% static 'js/patient-detail.js' %}?v=1"></script>
 {% endblock %}

@@ -10,14 +10,14 @@
     </div>
 </div>
 
-<div class="card" style="text-align: center;">
-    <h2 style="text-align: center;">{% tr "patient.qr_heading" %}</h2>
+<div class="cn-center card">
+    <h2 class="cn-center">{% tr "patient.qr_heading" %}</h2>
     <img src="{{ qr_data_uri }}" alt="{% tr 'patient.qr_heading' %}" width="220" height="220"
-         style="image-rendering: pixelated; border: 1px solid var(--border); padding: 8px; border-radius: 8px; background: #fff;">
-    <p class="muted small" style="margin-top: 12px;">
+         class="cn-qr-small">
+    <p class="cn-top-12 muted small">
         {% tr "patient.qr_help" %}
     </p>
-    <p style="margin-top: 12px;">
+    <p class="cn-top-12">
         <a href="/patient/qr/" class="btn btn-primary">{% tr "patient.show_fullscreen" %}</a>
     </p>
 </div>
@@ -40,15 +40,15 @@
     <h2>{% tr "patient.visits_heading" %} <span class="muted">({{ visits|length }})</span></h2>
     {% if visits %}
         {% for v in visits %}
-            <div style="padding: 14px 0; border-bottom: 1px solid var(--border);">
-                <div style="font-weight: 600; color: var(--primary-dark);">
+            <div class="cn-encounter-row">
+                <div class="cn-clinical-heading">
                     {{ v.visit_date|date:"F j, Y" }}
                 </div>
-                <div class="muted small" style="margin-top: 4px;">
+                <div class="cn-top-4 muted small">
                     {{ v.facility.name }}
                 </div>
                 {% if v.diagnosis %}
-                    <div style="margin-top: 8px;">
+                    <div class="cn-top-8">
                         <strong>{% tr "patient.diagnosis_label" %}</strong> {{ v.diagnosis }}
                     </div>
                 {% endif %}
@@ -68,8 +68,8 @@
     <h2>{% tr "patient.medicines_heading" %} <span class="muted">({{ prescriptions|length }})</span></h2>
     {% if prescriptions %}
         {% for p in prescriptions %}
-            <div style="padding: 10px 0; border-bottom: 1px solid var(--border);">
-                <div style="font-weight: 600;">{{ p.drug_name }}</div>
+            <div class="cn-clinical-row">
+                <div class="cn-semibold">{{ p.drug_name }}</div>
                 <div class="muted small">
                     {% if p.dosage %}{{ p.dosage }}{% endif %}
                     {% if p.duration_days %} &middot; {{ p.duration_days }} {% tr "patient.days" %}{% endif %}
@@ -90,8 +90,8 @@
     <h2>{% tr "patient.vaccinations_heading" %} <span class="muted">({{ vaccinations|length }})</span></h2>
     {% if vaccinations %}
         {% for v in vaccinations %}
-            <div style="padding: 10px 0; border-bottom: 1px solid var(--border);">
-                <div style="font-weight: 600;">{{ v.vaccine_name }}</div>
+            <div class="cn-clinical-row">
+                <div class="cn-semibold">{{ v.vaccine_name }}</div>
                 <div class="muted small">
                     {{ v.date_given|date:"F j, Y" }}
                     {% if v.dose_number %} &middot; {% tr "patient.dose" %} {{ v.dose_number }}{% endif %}

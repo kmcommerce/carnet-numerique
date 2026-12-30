@@ -36,7 +36,7 @@ class PortalLocaleMiddleware(LocaleMiddleware):
 
 
 class PilotSecurityHeadersMiddleware:
-    """Report-only CSP while inline scripts, offline workers and browser features are reviewed."""
+    """Report-only CSP pending real-device and all-route enforcement acceptance."""
     def __init__(self, get_response):
         self.get_response = get_response
 

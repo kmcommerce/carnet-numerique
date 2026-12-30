@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{% static 'css/app.css' %}?v=12">
     <link rel="stylesheet" href="{% static 'css/admin.css' %}?v=1">
     <link rel="stylesheet" href="{% static 'css/qa-round3.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/csp-components.css' %}?v=1">
 </head>
 <body>
 {% if IS_STAGING %}<div role="status" class="staging-banner">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
@@ -47,5 +48,6 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+<script src="{% static 'js/form-actions.js' %}?v=1"></script>
 </body>
 </html>

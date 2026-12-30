@@ -3,13 +3,13 @@
 {% block content %}
 <h1>📋 Preview — {{ rows|length }} row{{ rows|length|pluralize }}</h1>
 
-<div style="margin-bottom: 20px;">
+<div class="cn-bottom-20">
     {% if valid_count %}<span class="badge badge-ok">✓ {{ valid_count }} valid</span>{% endif %}
     {% if error_count %}<span class="badge badge-warning">⚠ {{ error_count }} with errors</span>{% endif %}
 </div>
 
-<div class="card" style="padding: 0; overflow: hidden;">
-    <table class="data-table" style="margin: 0;">
+<div class="cn-import-preview card">
+    <table class="cn-margin-0 data-table">
         <thead>
             <tr><th>Row</th><th>Username</th><th>Name</th><th>Facility</th><th>Role</th><th>Status</th></tr>
         </thead>
@@ -24,7 +24,7 @@
                     <td>
                         {% if r.errors %}
                             <span class="badge badge-declined">✕ Invalid</span>
-                            <ul style="margin: 4px 0 0 16px; padding: 0; font-size: 12px; color: var(--danger);">
+                            <ul class="cn-import-preview-errors">
                                 {% for e in r.errors %}<li>{{ e }}</li>{% endfor %}
                             </ul>
                         {% else %}

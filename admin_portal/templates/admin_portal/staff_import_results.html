@@ -4,7 +4,7 @@
 
 <h1>✅ Import complete</h1>
 
-<div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 24px;">
+<div class="cn-import-grid stats-grid">
     <div class="stat-card">
         <div class="label">Staff created</div>
         <div class="value">{{ created|length }}</div>
@@ -40,7 +40,7 @@
                         <td>{{ s.row_number }}</td>
                         <td><code>{{ s.username|default:"(empty)" }}</code></td>
                         <td>
-                            <ul style="margin: 0; padding-left: 16px; font-size: 13px;">
+                            <ul class="cn-import-error-list">
                                 {% for e in s.errors %}<li>{{ e }}</li>{% endfor %}
                             </ul>
                         </td>

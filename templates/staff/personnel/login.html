@@ -1,4 +1,5 @@
 {% extends "portal_base.html" %}
+{% load static %}
 {% load i18n_extras %}
 {% block title %}{% tr "staff.login_title" %} · Carnet Numérique{% endblock %}
 {% block main_class %}form-main structured-form{% endblock %}
@@ -7,13 +8,13 @@
   <h1>{% tr "staff.login_title" %}</h1>
   <p class="lede">{% tr "staff.login_subtitle" %}</p>
 
-  {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if errors %}<div class="err"><ul class="cn-error-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
   {% if not facilities %}
     <div class="warn">{% tr "staff.login_no_facilities" %}</div>
   {% endif %}
 
-  <div id="statusNotice" class="warn" style="display:none"></div>
+  <div id="statusNotice" class="warn" hidden></div>
 
   <form method="post" novalidate>
     {% csrf_token %}
@@ -39,34 +40,6 @@
     <button type="submit" id="submitBtn">{% tr "staff.login_submit" %}</button>
   </form>
 
-<script>
-  (function () {
-    var sel = document.getElementById('facilitySelect');
-    var box = document.getElementById('statusNotice');
-    var btn = document.getElementById('submitBtn');
-    if (!sel || !box) return;
-
-    function update() {
-      var opt = sel.options[sel.selectedIndex];
-      var status = opt ? opt.dataset.status : '';
-      var locked = (status === 'pending' || status === 'blocked');
-      if (status === 'pending') {
-        box.className = 'warn';
-        box.textContent = sel.dataset.pendingPrefix + ' ' + (opt.dataset.label || opt.textContent.trim()) + '. ' + sel.dataset.pendingSuffix;
-        box.style.display = 'block';
-      } else if (status === 'blocked') {
-        box.className = 'blocked';
-        box.textContent = sel.dataset.blockedPrefix + ' ' + (opt.dataset.label || opt.textContent.trim()) + '. ' + sel.dataset.blockedSuffix;
-        box.style.display = 'block';
-      } else {
-        box.style.display = 'none';
-      }
-      if (btn) btn.disabled = locked;
-    }
-
-    sel.addEventListener('change', update);
-    update();
-  })();
-</script>
+<script src="{% static 'js/personnel-login.js' %}?v=1"></script>
 
 {% endblock %}

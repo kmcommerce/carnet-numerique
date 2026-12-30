@@ -383,7 +383,9 @@ def web_manifest(request):
 
 @require_http_methods(["GET", "HEAD"])
 def offline_page(request):
-    return render(request, "offline.html")
+    response = render(request, "offline.html")
+    response["X-Carnet-Offline-Shell"] = "generic"
+    return response
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -405,7 +407,9 @@ def offline_patient_page(request):
             "fr": subset(UI_TRANSLATIONS["fr"]),
         },
     }
-    return render(request, "offline_patient.html", {"offline_i18n": payload})
+    response = render(request, "offline_patient.html", {"offline_i18n": payload})
+    response["X-Carnet-Offline-Shell"] = "generic"
+    return response
 
 from django.contrib.auth.forms import AuthenticationForm
 

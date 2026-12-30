@@ -3,25 +3,25 @@
 {% block title %}{% tr "patient.qr_title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
-<div class="card" style="text-align: center; padding: 40px 20px;">
-    <h1 style="margin-top: 0;">{% tr "patient.qr_heading" %}</h1>
-    <p class="muted" style="margin-bottom: 24px;">{% tr "patient.qr_help" %}</p>
+<div class="cn-qr-card card">
+    <h1 class="cn-top-0">{% tr "patient.qr_heading" %}</h1>
+    <p class="cn-bottom-24 muted">{% tr "patient.qr_help" %}</p>
 
     <img src="{{ qr_data_uri }}" alt="{% tr 'patient.qr_heading' %}" width="320" height="320"
-         style="image-rendering: pixelated; border: 2px solid var(--border); padding: 12px; border-radius: 12px; background: #fff;">
+         class="cn-qr-large">
 
-    <div style="margin-top: 24px;">
+    <div class="cn-top-24">
         <div class="muted small">{% tr "patient.code_label" %}</div>
-        <div style="font-size: 24px; font-weight: 700; letter-spacing: 1px; color: var(--primary-dark); margin-top: 4px;">
+        <div class="cn-qr-code">
             {{ patient.patient_code }}
         </div>
     </div>
 
-    <div style="margin-top: 24px;">
-        <div style="font-size: 18px; font-weight: 600;">{{ patient.first_name }} {{ patient.last_name }}</div>
+    <div class="cn-top-24">
+        <div class="cn-qr-name">{{ patient.first_name }} {{ patient.last_name }}</div>
     </div>
 
-    <p style="margin-top: 32px;">
+    <p class="cn-top-32">
         <a href="/patient/" class="btn btn-secondary">{% tr "patient.back_to_record" %}</a>
     </p>
 </div>

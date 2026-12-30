@@ -7,7 +7,7 @@
   {% if additional %}<a class="back-link" href="{% url 'owner_dashboard' %}">← {% tr "owner.facility_list" %}</a>{% else %}<a class="back-link" href="{% url 'owner_login' %}">{% tr "owner.sign_in_existing" %}</a>{% endif %}
   <h1>{% if additional %}{% tr "owner.register_title" %}{% else %}{% tr "owner.profile_title" %}{% endif %}</h1>
   <p class="lede">{% if additional %}{% tr "owner.register_lede" %}{% else %}{% tr "owner.profile_lede" %}{% endif %}</p>
-  {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if errors %}<div class="err"><ul class="cn-error-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
   <form method="post" novalidate>
     {% csrf_token %}
     {% if not additional %}<fieldset>

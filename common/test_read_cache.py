@@ -63,7 +63,9 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/sw.js")
         body = r.content.decode()
         self.assertIn("/offline/patient/", body)
-        self.assertIn("carnet-shell-v8", body)
+        self.assertIn("carnet-shell-v9", body)
+        self.assertIn("X-Carnet-Offline-Shell", body)
+        self.assertIn("SHELL_PATHS.map", body)
 
     @override_settings(OFFLINE_MANAGED_DEVICES=True)
     def test_pages_include_capture_hooks_and_cache_script(self):
@@ -90,9 +92,9 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/home/")
         home_body = r.content.decode()
         self.assertIn("js/read-cache", home_body)
-        self.assertIn("captureRecentPatients", home_body)
+        self.assertIn("js/staff-home.js", home_body)
 
         r = self.client.get(f"/patients/{patient.id}/")
         detail_body = r.content.decode()
-        self.assertIn("capturePatientSnapshot", detail_body)
-        self.assertIn(str(patient.id), detail_body)
+        self.assertIn("js/patient-detail.js", detail_body)
+        self.assertIn(f'data-cache-patient-id="{patient.id}"', detail_body)
