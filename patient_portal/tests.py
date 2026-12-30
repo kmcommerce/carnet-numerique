@@ -41,6 +41,7 @@ class OtpSmsTemplateTests(TestCase):
         activate("en")
         s = self.client.session
         s["signup_patient_id"] = self.patient.id
+        s["signup_challenge"] = "synthetic"
         s.save()
         self.client.post("/patient/resend-otp/")
         self._assert_sms(mock_sms.call_args_list, "sms_otp_resend")

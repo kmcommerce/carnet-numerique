@@ -55,6 +55,7 @@
         result_value: trim(valEl),
         unit: trim(unitEl),
         result_date: dt,
+        reported_source: trim(q('input[name="' + prefix + '-reported_source"]')),
         notes: trim(notesEl)
       };
     });
@@ -103,15 +104,26 @@
   form.addEventListener("submit", function (ev) {
     if (!window.CarnetOutbox || !CarnetOutbox.isAvailable()) return;
     ev.preventDefault();
+    var scope = form.dataset.offlineScope;
+    if (!scope) { window.alert("This form is not bound to an approved offline account. Reload while connected."); return; }
     var payload = buildPayload();
+    var labs = form.querySelectorAll('[data-formset="lab_results"] [data-rows] .formset-row');
+    for (var i = 0; i < labs.length; i++) {
+      var row = labs[i];
+      var test = trim(q('input[name$="-test_name"]', row));
+      var value = trim(q('input[name$="-result_value"]', row));
+      var source = trim(q('input[name$="-reported_source"]', row));
+      var hasData = Array.from(row.querySelectorAll('input:not([type="hidden"])')).some(function(el) { return trim(el); });
+      if (hasData && (!test || (form.dataset.nursingOnly === "true" && (!value || !source)))) {
+        window.alert(form.dataset.labValidation);
+        return;
+      }
+    }
     if (!payload.facility_id) { window.alert("Please choose a facility first."); return; }
-    var onlinePromise = navigator.onLine
-      ? (window.CarnetSync ? CarnetSync.ping() : Promise.resolve(true))
-      : Promise.resolve(false);
-    onlinePromise.then(function (online) {
-      if (online) { HTMLFormElement.prototype.submit.call(form); return; }
-      return CarnetOutbox.enqueue("visit", payload).then(function () {
+    Promise.resolve().then(function () {
+      return CarnetOutbox.enqueue("visit", payload, form.elements.client_uuid.value, scope).then(function () {
         if (window.CarnetSync) { CarnetSync.refreshChip(); CarnetSync.drain(); }
+        if (!navigator.onLine) window.alert("Saved in encrypted outbox. Reconnect to synchronize. / Enregistré hors ligne.");
         window.location = "/patients/" + patientId + "/?queued=1";
       });
     }).catch(function (e) {

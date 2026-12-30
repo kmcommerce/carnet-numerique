@@ -1,0 +1,16 @@
+{% extends "portal_base.html" %}
+{% load i18n_extras %}
+{% block title %}{% tr "owner.login_title" %} · Carnet Numérique{% endblock %}
+{% block main_class %}form-main{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'landing' %}">{% tr "common.back_home" %}</a>
+<h1>{% tr "owner.login_title" %}</h1>
+{% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="card form-card">
+  {% csrf_token %}
+  <div class="field"><label for="owner-email">{% tr "owner.email" %}</label><input id="owner-email" name="email" value="{{ email|default:'' }}" autocomplete="username" required></div>
+  <div class="field"><label for="owner-password">{% tr "staff.login_password_label" %}</label><input id="owner-password" type="password" name="password" autocomplete="current-password" required></div>
+  <button type="submit" class="btn btn-primary btn-block">{% tr "owner.login_submit" %}</button>
+</form>
+<a class="btn btn-secondary btn-block" href="{% url 'staff_owner' %}">{% tr "owner.new_facility" %}</a>
+{% endblock %}

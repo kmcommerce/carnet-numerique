@@ -1,25 +1,36 @@
-const CACHE_NAME = "carnet-shell-v2";
+const CACHE_NAME = "carnet-shell-v9";
 const OFFLINE_URL = "/offline/";
 const PATIENT_SHELL = "/offline/patient/";
-const SHELL_PATHS = ["/", "/language/", "/offline/", "/about/", "/contact/", "/staff/", "/staff/owner/", "/staff/personnel/", "/patient/login/"];
+const SHELL_PATHS = [OFFLINE_URL, PATIENT_SHELL];
 const PATIENT_PATH_RE = /^\/patients\/\d+\/$/;
 
-async function cacheOfflinePatientShell(cache) {
-  try {
-    const res = await fetch(PATIENT_SHELL, { credentials: "same-origin" });
-    if (!res.ok) return;
-    await cache.put(PATIENT_SHELL, res.clone());
-    const text = await res.text();
-    const urls = Array.from(text.matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)).map((m) => m[1]);
-    await Promise.all(urls.map((u) => cache.add(u).catch(() => {})));
-  } catch (e) {}
+// Cache each anonymous shell and its same-origin static dependencies as a unit.
+async function cacheShell(cache, path) {
+  // Same-origin credentials let the staging HTTP Basic gateway authorize assets.
+  // The dedicated views return only generic HTML; reject redirects and other pages.
+  const res = await fetch(path, { credentials: "same-origin", cache: "no-store" });
+  if (!res.ok || res.redirected || res.headers.get("X-Carnet-Offline-Shell") !== "generic" ||
+      !res.headers.get("Content-Type")?.includes("text/html")) {
+    throw new Error("Offline shell unavailable");
+  }
+  const html = await res.clone().text();
+  const urls = Array.from(html.matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)).map((m) => m[1]);
+  await Promise.all(urls.map(async (url) => {
+    const asset = await fetch(url, { credentials: "same-origin" });
+    const contentType = asset.headers.get("Content-Type") || "";
+    if (!asset.ok || asset.redirected || !/^(text\/css|text\/javascript|application\/javascript)(?:;|$)/i.test(contentType)) {
+      throw new Error("Offline shell asset unavailable");
+    }
+    await cache.put(url, asset);
+  }));
+  await cache.put(path, res);
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.all([OFFLINE_URL, "/language/"].map((u) => cache.add(u).catch(() => {})));
-    await cacheOfflinePatientShell(cache);
+    // A failed asset fetch must not replace a previously usable offline shell.
+    await Promise.all(SHELL_PATHS.map((path) => cacheShell(cache, path)));
     await self.skipWaiting();
   })());
 });
@@ -27,7 +38,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      keys.filter((k) => k.startsWith("carnet-shell-") && k !== CACHE_NAME).map((k) => caches.delete(k))
     )).then(() => self.clients.claim())
   );
 });
@@ -45,13 +56,10 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req).then((res) => {
-        if (SHELL_PATHS.includes(url.pathname)) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
+        // Only installation-time anonymous shells are stored; never cache session HTML.
         return res;
       }).catch(() => caches.match(req).then((cached) => {
-        if (cached) return cached;
+        if (cached && SHELL_PATHS.includes(url.pathname)) return cached;
         if (PATIENT_PATH_RE.test(url.pathname)) {
           return caches.match(PATIENT_SHELL).then((shell) => shell || caches.match(OFFLINE_URL));
         }

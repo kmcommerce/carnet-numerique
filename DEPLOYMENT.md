@@ -186,11 +186,20 @@ POSTGRES_PASSWORD=REPLACE_WITH_STRONG_DB_PASSWORD
 POSTGRES_HOST=db
 POSTGRES_PORT=5432
 SEED_MODE=false
-SMS_ENABLED=False
-SMS_PROVIDER=twilio
+CARNET_ENV=production
+SMS_ENABLED=True
+SMS_PROVIDER=avlytext
+AVLYTEXT_API_KEY=REPLACE_LOCALLY_WITH_ROTATED_KEY
+SMS_SENDER_ID=CARNET
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=REPLACE_WITH_SMTP_HOST
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
 SECURE_SSL_REDIRECT=True
 SECURE_COOKIES=True
 ENVFILE
+
+Before starting, configure the SMS and SMTP secrets privately; see SMS_INTEGRATION.md. Do not deploy directly to production before staging acceptance.
 
 Start the stack:
 
@@ -243,3 +252,16 @@ Project Lead: Edgar Mbialeu (cameroondata@gmail.com)
 GitHub: https://github.com/kmcommerce/carnet-numerique
 
 GCP Console: https://console.cloud.google.com
+
+## Staging gate (required before production)
+
+Follow [REVIEW_AND_STAGING.md](REVIEW_AND_STAGING.md) before releasing any
+offline/sync changes. The checked-in Compose file is currently a development
+configuration; use a production WSGI configuration and isolated PostgreSQL
+environment for staging. Do not use real patient records in test fixtures or
+restore drills. The repository backup script's actual defaults and safer
+isolated restore guidance are listed in that review document.
+
+## Critical hardening migration gate
+
+Before deploying this branch, follow [CRITICAL_HARDENING.md](CRITICAL_HARDENING.md). It covers required new environment variables, patient portal re-verification, clinic authorization migration, legacy offline queue reconciliation, controlled device policy, and acceptance tests. Never enable offline storage on unmanaged shared devices.

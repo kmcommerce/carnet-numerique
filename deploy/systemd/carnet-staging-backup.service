@@ -1,0 +1,10 @@
+[Unit]
+Description=Carnet Numerique encrypted staging PostgreSQL backup
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/carnet-staging
+EnvironmentFile=%h/.config/carnet/staging-backup.env
+ExecStart=/usr/bin/bash /opt/carnet-staging/scripts/staging_backup.sh
+UMask=0077
+TimeoutStartSec=45min

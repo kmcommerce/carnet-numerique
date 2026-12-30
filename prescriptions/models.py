@@ -29,3 +29,11 @@ class Prescription(models.Model):
 
     def __str__(self):
         return f"{self.drug_name} ({self.dosage or 'no dosage'})"
+
+
+class DispensingRecord(models.Model):
+    """One append-only record of completed dispensing; never changes a prescription."""
+    prescription = models.OneToOneField(Prescription, on_delete=models.PROTECT, related_name="dispensing")
+    actor = models.ForeignKey("auth.User", on_delete=models.PROTECT)
+    note = models.CharField(max_length=300, blank=True)
+    dispensed_at = models.DateTimeField(auto_now_add=True)

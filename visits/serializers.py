@@ -1,3 +1,4 @@
+from common.clinical_dates import validate_completed_datetime
 from rest_framework import serializers
 
 from labs.serializers import LabResultWriteSerializer
@@ -71,6 +72,7 @@ class VisitReadSerializer(serializers.ModelSerializer):
                 "unit": l.unit,
                 "result_date": l.result_date.isoformat() if l.result_date else None,
                 "notes": l.notes,
+                "reported_source": l.reported_source,
             }
             for l in obj.lab_results.all()
         ]
@@ -80,7 +82,7 @@ class PrescriptionWriteSerializer(serializers.Serializer):
     """Accepts one prescription inside a visit creation payload."""
     drug_name = serializers.CharField(max_length=200)
     dosage = serializers.CharField(max_length=100, allow_blank=True, default="")
-    duration_days = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    duration_days = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=2147483647)
     notes = serializers.CharField(allow_blank=True, default="")
 
 
@@ -88,7 +90,7 @@ class VisitWriteSerializer(serializers.Serializer):
     """Create-visit payload. Patient and facility must exist. Nested prescriptions accepted."""
     patient_id = serializers.IntegerField()
     facility_id = serializers.IntegerField()
-    visit_date = serializers.DateTimeField()
+    visit_date = serializers.DateTimeField(validators=[validate_completed_datetime])
     notes = serializers.CharField(allow_blank=True, default="")
     diagnosis = serializers.CharField(allow_blank=True, default="")
     prescriptions = PrescriptionWriteSerializer(many=True, required=False, default=list)

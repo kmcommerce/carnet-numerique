@@ -1,4 +1,5 @@
 import uuid
+from common.clinical_dates import validate_not_future_date
 from django.db import models
 
 
@@ -18,7 +19,7 @@ class Vaccination(models.Model):
         related_name="vaccinations",
     )
     vaccine_name = models.CharField(max_length=200)
-    date_given = models.DateField(db_index=True)
+    date_given = models.DateField(db_index=True, validators=[validate_not_future_date])
     dose_number = models.PositiveSmallIntegerField(null=True, blank=True)
     notes = models.TextField(blank=True)
     client_uuid = models.UUIDField(

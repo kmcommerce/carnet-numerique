@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Carnet Numerique staging backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+Unit=carnet-staging-backup.service
+
+[Install]
+WantedBy=timers.target

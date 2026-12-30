@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static i18n_extras %}
+{% block title %}{% tr "device.title" %} — Carnet Numérique{% endblock %}
+{% block content %}
+<section class="card device-panel">
+  <h1>{% tr "device.title" %}</h1>
+  {% if device %}
+    <p><strong>{{ device.label }}</strong> —
+      {% if device.approved %}<span class="badge badge-ok">{% tr "device.approved" %}</span>
+      {% else %}<span class="badge badge-warning">{% tr "device.pending" %}</span>{% endif %}
+    </p>
+    {% if device.approved %}
+      <h2>{% tr "device.queue" %}</h2>
+      <div id="device-queue" aria-live="polite"
+           data-empty="{% tr 'device.none' %}" data-retry="{% tr 'device.retry' %}"
+           data-relogin="{% tr 'device.relogin' %}" data-locked="{% tr 'device.locked' %}"></div>
+      <script src="{% static 'js/offline-device.js' %}?v=1" defer></script>
+    {% endif %}
+    <p class="alert alert-info">{% tr "device.keep_data" %}</p>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="field">
+        <label for="device-label">{% tr "device.label" %}</label>
+        <input id="device-label" name="label" maxlength="100" required>
+      </div>
+      <button type="submit" class="btn btn-primary">{% tr "device.request" %}</button>
+    </form>
+  {% endif %}
+  <p><a class="btn btn-secondary" href="{% url 'home' %}">{% tr "device.back" %}</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+body { background: #fefcf8; }
+        .patient-header {
+            background: linear-gradient(135deg, #1e6f5c 0%, #155344 100%);
+            color: #fff;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .patient-header .brand { color: #fff; font-weight: 700; font-size: 18px; text-decoration: none; }
+        .patient-header nav a { color: #fff; margin-left: 16px; text-decoration: none; font-size: 14px; opacity: 0.9; }
+        .patient-header nav a:hover { opacity: 1; text-decoration: underline; }
+        .patient-header .lang a { color: #fff; text-decoration: none; font-size: 13px; opacity: .9; }
+        .patient-main { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+        .patient-footer { text-align: center; padding: 24px 16px; color: var(--muted); font-size: 12px; }
+
+  .portal-back { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; margin:12px 20px 0; border-radius:10px; background:#E8F0FA; color:#1D5FA8; border:1px solid #B7CDEB; font-weight:600; text-decoration:none; }

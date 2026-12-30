@@ -1,38 +1,33 @@
 {% load static %}
 {% load i18n_extras %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Carnet Numérique{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=6">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}?v=12">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <style>
-      .offline-chip { display:inline-flex; align-items:center; min-height:28px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
-      .offline-chip--offline { background:#FEF3C7; color:#B45309; }
-      .offline-chip--syncing { background:#E8F0FA; color:#1D5FA8; }
-      .offline-chip--error   { background:#FEE4E2; color:#B42318; }
-      .offline-chip--warn    { background:#FEF3C7; color:#B45309; }
-      .offline-chip[hidden]  { display:none !important; }
-    </style>
+    <link rel="stylesheet" href="{% static 'css/staff-base.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'css/qa-round3.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/csp-components.css' %}?v=1">
 </head>
 <body>
+{% if IS_STAGING %}<div role="status" class="staging-banner">STAGING / ENVIRONNEMENT DE TEST — SYNTHETIC DATA ONLY / DONNÉES FICTIVES UNIQUEMENT</div>{% endif %}
     <header class="app-header">
-        <a href="/" class="brand">📋 Carnet Numérique</a>
+        <a href="/" class="brand portal-brand"><span class="brand-mark" aria-hidden="true">+</span> Carnet Numérique</a>
         {% if user.is_authenticated %}
             <nav class="app-nav">
                 <a href="/">{% tr "nav.home" %}</a>
-                <a href="/patients/new/">{% tr "nav.register_patient" %}</a>
-                <a href="/visits/new/">{% tr "nav.add_visit" %}</a>
+                {% if not welcome and ui_can_register %}<a href="/patients/new/">{% tr "nav.register_patient" %}</a>{% endif %}
+                {% if ui_offline_device %}<a href="{% url 'offline_device' %}">{% tr "device.title" %}</a>{% endif %}
                 <a href="/about/">{% tr "nav.about" %}</a>
-                <a href="/patient/" target="_blank" rel="noopener">{% tr "nav.patient_portal" %}</a>
-                {% include "partials/offline_chip.html" %}
+                <a href="{% url 'language_select' %}?next={{ request.get_full_path|urlencode }}">{% tr "landing.change_language" %}</a>
+                {% if ui_offline_ready %}{% include "partials/offline_chip.html" %}{% endif %}
                 <span class="user">
-                    {{ user.get_full_name|default:user.username }}
-                    &middot;
-                    <form method="post" action="/logout/" id="logout-form" style="display:inline; margin:0; padding:0;">{% csrf_token %}<button type="submit" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-size:inherit; padding:0; font-family:inherit;">{% tr "nav.logout" %}</button></form>
+                    {% if not welcome %}{{ user.get_full_name|default:user.username }} ·{% endif %}
+                    <form method="post" action="/logout/" id="logout-form" class="inline-logout">{% csrf_token %}<button type="submit" class="logout-link">{% tr "nav.logout" %}</button></form>
                 </span>
             </nav>
         {% endif %}
@@ -51,43 +46,19 @@
     </main>
 
     <footer class="app-footer">
+        {% block public_social %}{% endblock %}
         {% tr "footer.text" %}
     </footer>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
-  });
-}
-</script>
+<script src="{% static 'js/service-worker-register.js' %}?v=1"></script>
 {% if user.is_authenticated %}
+<script src="{% static 'js/vault.js' %}?v=7" data-lease-enabled="{{ ui_offline_ready|yesno:'true,false' }}"></script>
+{% if ui_offline_ready %}
 <script src="{% static 'js/outbox.js' %}"></script>
 <script src="{% static 'js/offline-sync.js' %}"></script>
 <script src="{% static 'js/read-cache.js' %}"></script>
-<script>
-(function () {
-  var f = document.getElementById("logout-form");
-  if (!f) return;
-  f.addEventListener("submit", function (ev) {
-    var hasOutbox = window.CarnetOutbox && CarnetOutbox.isAvailable && CarnetOutbox.isAvailable();
-    var hasCache = window.CarnetCache && CarnetCache.isAvailable && CarnetCache.isAvailable();
-    if (!hasOutbox && !hasCache) return;
-    ev.preventDefault();
-    var chain = Promise.resolve();
-    if (hasOutbox) {
-      chain = chain.then(function () { return CarnetOutbox.listPending(); }).then(function (pending) {
-        if (pending.length > 0) {
-          if (!window.confirm("You have " + pending.length + " queued item(s) that have not synced. Logging out will discard them. Continue?")) return Promise.reject("cancel");
-        }
-        return CarnetOutbox.clear();
-      });
-    }
-    if (hasCache) chain = chain.then(function () { return CarnetCache.clear(); });
-    chain.then(function () { HTMLFormElement.prototype.submit.call(f); })
-         .catch(function (e) { if (e !== "cancel") HTMLFormElement.prototype.submit.call(f); });
-  });
-})();
-</script>
 {% endif %}
+<script src="{% static 'js/staff-logout.js' %}?v=1"></script>
+{% endif %}
+<script src="{% static 'js/form-actions.js' %}?v=1"></script>
 </body>
 </html>
