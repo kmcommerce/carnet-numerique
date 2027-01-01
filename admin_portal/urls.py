@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from analytics import mefs_views
 
 app_name = "admin_portal"
 
@@ -36,6 +37,9 @@ urlpatterns = [
     # Patients
     path("patients/", views.admin_patients_list, name="admin_patients_list"),
     path("patients/<int:patient_id>/", views.admin_patient_detail, name="admin_patient_detail"),
+
+    path("mefs/", mefs_views.dashboard, name="mefs"),
+    path("mefs/<uuid:entry_id>/void/", mefs_views.void, name="mefs_void"),
 
     # Reports
     path("reports/", views.reports_page, name="reports"),

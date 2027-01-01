@@ -17,6 +17,7 @@
             <a href="/admin-portal/" class="brand">Carnet Admin</a>
             <details open class="admin-navigation"><summary>Navigation</summary>
             <nav aria-label="Administration">
+                {% if user.is_superuser %}
                 <a href="/admin-portal/" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
                 <a href="{% url 'admin_portal:owner_list' %}">Facility owners</a>
                 <a href="/admin-portal/staff/" class="{% if request.resolver_match.url_name == 'staff_list' %}active{% endif %}">Staff</a>
@@ -26,6 +27,8 @@
                 <a href="/admin/" target="_blank">Django Admin ↗</a>
                 <a href="/" target="_blank">Staff Portal (read-only) ↗</a>
                 <a href="/patient/" target="_blank">Patient Portal ↗</a>
+                {% endif %}
+                <a href="{% url 'admin_portal:mefs' %}">Pilot evaluation (MEFS)</a>
             </nav>
             </details>
             <div class="sidebar-user">

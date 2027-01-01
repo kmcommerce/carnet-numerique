@@ -1,0 +1,54 @@
+{% extends "admin_portal/base.html" %}
+{% load static %}
+{% block title %}Pilot evaluation — Carnet Numérique{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/mefs.css' %}">
+<section class="mefs-hero">
+  <h1>Monitoring, Evaluation &amp; Financial Sustainability</h1>
+  <p>Internal pilot evidence · {% if synthetic %}Synthetic exercises only{% else %}Real evaluation records{% endif %}</p>
+</section>
+<section class="mefs-panel">
+  <h2>Record evidence</h2>
+  <p>Do not enter patient names, phone numbers, clinical notes or patient identifiers. Count each observation or non-overlapping clinical batch only once. Use the digital end date for cash comparisons and financial period totals.</p>
+  <nav class="mefs-tabs" aria-label="Evaluation forms">
+    {% for value,label in kinds %}<a href="?kind={{ value }}" {% if value == kind %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  <form method="post" action="?kind={{ kind }}" class="mefs-form">
+    {% csrf_token %}
+    {{ entry_form.as_p }}
+    <button type="submit" class="btn btn-primary">Save evidence</button>
+  </form>
+</section>
+<section class="mefs-panel">
+  <h2>Review data and reports</h2>
+  <p>Select a facility for clinical and facility comparisons; leave blank for project-wide expense and financial totals. Figures are internal, not clinical outcome claims. Missing observations are not zero.</p>
+  <form method="get" class="mefs-form mefs-filter">
+    {{ filters.as_p }}
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+    {% if export_query %}<button type="submit" name="export" value="1" class="btn">Export internal summary CSV</button>{% endif %}
+  </form>
+  {% if automatic %}
+    <h3>Application activity (consented patients, selected facility)</h3>
+    <div class="mefs-kpis">{% for label,value in automatic %}<div><span>{{ label }}</span><strong>{{ value }}</strong></div>{% endfor %}</div>
+  {% endif %}
+  {% for title,headers,rows in reports %}
+    <h3>{{ title }}</h3>
+    {% if rows %}
+      <div class="mefs-scroll"><table><thead><tr>{% for h in headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{% if cell is None %}—{% else %}{{ cell }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="mefs-muted">No matching evidence yet.</p>{% endif %}
+  {% endfor %}
+  <p>Clinical rates are manually observed counts, not inferred from timestamps or successful requests. Use non-overlapping samples. Financial estimates and productivity value are not realized cash savings. Project KPI totals require a single matching reporting period and documented expense entries.</p>
+</section>
+<section class="mefs-panel">
+  <h2>Recent evidence (up to 100 entries)</h2>
+  <p>Corrections: void an incorrect entry and submit a replacement. Voiding retains its audit history.</p>
+  {% if entries %}
+  <div class="mefs-scroll"><table><thead><tr><th>Date</th><th>Facility</th><th>Type</th><th>Phase</th><th>Evidence</th><th>Correction</th></tr></thead><tbody>
+  {% for entry in entries %}<tr><td>{{ entry.observed_on }}</td><td>{{ entry.facility.code|default:"Project / prospective facility" }}</td><td>{{ entry.get_kind_display }}</td><td>{{ entry.get_phase_display }}</td>
+  <td><details><summary>View values</summary><dl>{% for label,value in entry.payload.items %}<dt>{{ label }}</dt><dd>{{ value|default_if_none:"—" }}</dd>{% endfor %}</dl></details></td>
+  <td>{% if user.is_superuser or entry.entered_by_id == user.pk %}<form method="post" action="{% url 'admin_portal:mefs_void' entry.pk %}">{% csrf_token %}<button type="submit" class="btn">Void entry</button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p>No matching entries.</p>{% endif %}
+</section>
+{% endblock %}

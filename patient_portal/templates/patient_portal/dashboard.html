@@ -47,6 +47,9 @@
                 <div class="cn-top-4 muted small">
                     {{ v.facility.name }}
                 </div>
+                {% if v.has_medications %}
+                    <p><a class="btn" href="{% url 'patient_portal:medication_record' v.pk %}">{% if request.LANGUAGE_CODE == 'fr' %}Voir les médicaments de cette consultation{% else %}View medication record for this visit{% endif %}</a></p>
+                {% endif %}
                 {% if v.diagnosis %}
                     <div class="cn-top-8">
                         <strong>{% tr "patient.diagnosis_label" %}</strong> {{ v.diagnosis }}

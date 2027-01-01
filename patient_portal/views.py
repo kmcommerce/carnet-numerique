@@ -3,7 +3,8 @@ Patient web portal views.
 Session-based auth: on successful login, set request.session["patient_id"].
 """
 from common.i18n import t
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, get_object_or_404
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from patients.models import Patient
@@ -78,22 +79,44 @@ def logout_view(request):
     return redirect("patient_portal:login")
 
 
+@never_cache
 def dashboard(request):
     patient, resp = _require_patient(request)
     if resp:
         return resp
     from visits.models import Visit
     from prescriptions.models import Prescription
+    from django.db.models import Exists, OuterRef
     from labs.models import LabResult
     from vaccinations.models import Vaccination
     from config.views import _patient_qr_data_uri
     visits = Visit.objects.filter(patient=patient, is_test_data=patient.is_test_data)
     return render(request, "patient_portal/dashboard.html", {
         "patient": patient, "qr_data_uri": _patient_qr_data_uri(patient),
-        "visits": visits.select_related("facility").order_by("-visit_date")[:30],
+        "visits": visits.annotate(has_medications=Exists(Prescription.objects.filter(visit_id=OuterRef("pk"), is_test_data=patient.is_test_data))).select_related("facility").order_by("-visit_date")[:30],
         "prescriptions": Prescription.objects.filter(visit__in=visits, is_test_data=patient.is_test_data).select_related("visit").order_by("-created_at")[:30],
         "lab_results": LabResult.objects.filter(visit__in=visits, is_test_data=patient.is_test_data).select_related("visit").order_by("-created_at")[:30],
         "vaccinations": Vaccination.objects.filter(patient=patient, visit__in=visits, is_test_data=patient.is_test_data).order_by("-date_given")[:30],
+    })
+
+
+@never_cache
+@require_http_methods(["GET"])
+def medication_record(request, visit_id):
+    """Read-only patient-owned record, not a legally verified electronic prescription."""
+    patient, response = _require_patient(request)
+    if response:
+        return response
+    from visits.models import Visit
+    from prescriptions.models import Prescription
+    visit = get_object_or_404(Visit.objects.select_related("facility", "staff"),
+                              pk=visit_id, patient=patient, is_test_data=patient.is_test_data)
+    medications = Prescription.objects.filter(visit=visit, is_test_data=patient.is_test_data).order_by("pk")
+    if not medications.exists():
+        from django.http import Http404
+        raise Http404
+    return render(request, "patient_portal/medication_record.html", {
+        "visit": visit, "patient": patient, "medications": medications,
     })
 
 

@@ -64,7 +64,7 @@ def challenge(request):
     if not privileged(request.user):
         return redirect("landing")
     if not required(request.user) or verified_session(request):
-        return redirect("admin_portal:dashboard")
+        return redirect("admin_portal:mefs" if request.user.has_perm("analytics.access_mefs") and not request.user.is_superuser else "admin_portal:dashboard")
     error = ""
     enrolled = AdministratorMFA.objects.filter(user=request.user).exists()
     if request.method == "POST" and enrolled:
@@ -105,6 +105,6 @@ def challenge(request):
                     request.session.cycle_key()
                     request.session["admin_mfa"] = {"generation": device.generation, "user": request.user.pk, "at": time.time()}
                     AuditLog.objects.create(actor=request.user, action=AuditLog.Action.UPDATE, description="Administrator MFA verified")
-                    return redirect("admin_portal:dashboard")
+                    return redirect("admin_portal:mefs" if request.user.has_perm("analytics.access_mefs") and not request.user.is_superuser else "admin_portal:dashboard")
     return render(request, "staff/admin_mfa.html", {"enrolled": enrolled, "error": error})
 

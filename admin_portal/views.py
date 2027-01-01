@@ -33,17 +33,18 @@ def _require_admin(request):
 
 @require_http_methods(["GET", "POST"])
 def login_view(request):
-    if request.user.is_authenticated and request.user.is_superuser:
-        return redirect("admin_portal:dashboard")
+    from analytics.mefs_views import evaluator
+    if evaluator(request.user):
+        return redirect("admin_portal:dashboard" if request.user.is_superuser else "admin_portal:mefs")
 
     error = None
     if request.method == "POST":
         username = request.POST.get("username", "")
         password = request.POST.get("password", "")
         user = authenticate(request, username=username, password=password)
-        if user and user.is_superuser:
+        if user and evaluator(user):
             auth_login(request, user)
-            return redirect("admin_portal:dashboard")
+            return redirect("admin_portal:dashboard" if user.is_superuser else "admin_portal:mefs")
         elif user and not user.is_superuser:
             error = "Your account does not have admin access."
         else:
