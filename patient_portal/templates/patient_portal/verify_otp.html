@@ -20,12 +20,12 @@
             <input type="text" name="otp" id="otp" autofocus required
                    inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
                    placeholder="123456"
-                   style="font-size: 24px; letter-spacing: 8px; text-align: center;">
+                   class="cn-otp-entry">
         </div>
         <button type="submit" class="btn btn-primary btn-block">{% tr "patient.verify_button" %}</button>
     </form>
 
-    <form method="post" action="/patient/resend-otp/" style="margin-top: 16px;">
+    <form method="post" action="/patient/resend-otp/" class="cn-top-16">
         {% csrf_token %}
         <button type="submit" class="btn btn-secondary btn-block">{% tr "patient.resend_button" %}</button>
     </form>

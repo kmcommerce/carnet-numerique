@@ -1,68 +1,79 @@
+{% extends "portal_base.html" %}
 {% load i18n_extras %}
-<!doctype html>
-<html lang="{{ LANGUAGE_CODE|default:'en' }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ facility.name }} · {% tr "staff.owner_title" %}</title>
-<style>
-  body{margin:0;background:#F7FAF8;color:#0E1F1A;font:16px/1.6 system-ui,sans-serif}
-  main{max-width:640px;margin:0 auto;padding:24px 20px 64px}
-  h1{font-size:26px;margin:0 0 4px}
-  .lede{color:#4B5F59;margin:0 0 16px}
-  .warn{background:#FEF3C7;color:#B45309;border:1px solid #F5D08A;border-radius:8px;padding:10px 12px;margin:0 0 16px;font-size:14px}
-  code{background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #DCE5E1}
-  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;
-    border-radius:10px;background:#0B6E5B;color:#fff;font-weight:600;text-decoration:none}
-  .members{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
-  .members li{background:#fff;border:1px solid #DCE5E1;border-radius:10px;padding:12px 14px}
-  .members small{color:#4B5F59}
-  .role{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#E6F4F0;color:#0B6E5B;margin-left:6px;vertical-align:middle}
-  .empty{color:#4B5F59}
-  h2{font-size:18px;margin:24px 0 0}
-  .back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin:0;
-    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
-</style>
-</head>
-<body>
-<main>
-  <div style="display:flex;justify-content:space-between;margin-bottom:12px">
-    <a class="back" href="/home/">{% tr "nav.home" %}</a>
-    <a class="back" href="/logout/">{% tr "nav.logout" %}</a>
-  </div>
+{% block title %}{% if facility %}{{ facility.name }}{% else %}{% tr "owner.profile_title" %}{% endif %} · Carnet Numérique{% endblock %}
+{% block portal_nav %}
+<a href="{% url 'language_select' %}?next={{ request.get_full_path|urlencode }}">{% tr "landing.change_language" %}</a>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">{% tr "nav.logout" %}</button></form>
+{% endblock %}
+{% block content %}
+{% if identity_pending %}
+<section class="dashboard-hero"><div><h1>{{ owner.full_name }}</h1><p>{% tr "owner.profile_pending" %}</p></div></section>
+{% elif not facility %}
+<section class="dashboard-hero"><div><h1>{{ owner.full_name }}</h1><p>{% tr "owner.no_facility" %}</p></div><a class="btn hero-action" href="{% url 'owner_facility_new' %}">{% tr "owner.add_facility" %}</a></section>
+{% else %}
+<section class="dashboard-hero">
+  <div><p class="hero-context">{{ owner.full_name }} · {% tr_choice "staff_role" owner.role owner.get_role_display %}</p>
   <h1>{{ facility.name }}</h1>
-  <p class="lede">{% tr "owner.pending_code" %} <code>{{ facility.code }}</code> · {% if is_approved %}{% tr "owner.dashboard_approved" %}{% else %}{% tr "owner.dashboard_pending" %}{% endif %}</p>
-  {% if not is_approved %}<div class="warn">{% tr "owner.dashboard_pending_warn" %}</div>{% endif %}
-  <a class="btn" href="{% url 'owner_personnel_new' %}">{% tr "owner.dashboard_add" %}</a>
-  <h2>{% tr "owner.dashboard_personnel" %} ({{ members|length }})</h2>
-  <ul class="members">
-    {% for m in members %}
-      <li style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <strong>{{ m.full_name }}</strong><span class="role">{{ m.role }}</span>
-          {% if not m.user.is_active %}<span class="role" style="background:#FEE4E2;color:#B42318">{% tr "owner.disabled" %}</span>{% endif %}<br>
-          <small>{{ m.user.email }}</small>
-        </div>
-        {% if m.role != "owner" %}
-        <div style="display:flex;gap:8px">
-          <a href="{% url 'owner_personnel_edit' m.id %}" style="display:inline-flex;align-items:center;min-height:40px;padding:8px 12px;border:1px solid #DCE5E1;border-radius:8px;background:#fff;text-decoration:none;color:inherit">{% tr "owner.edit" %}</a>
-          <form method="post" action="{% url 'owner_personnel_toggle' m.id %}">
-            {% csrf_token %}
-            <button type="submit" style="min-height:40px;padding:8px 12px;border:1px solid #DCE5E1;border-radius:8px;background:#fff;cursor:pointer">
-              {% if m.user.is_active %}{% tr "owner.deactivate" %}{% else %}{% tr "owner.reactivate" %}{% endif %}
-            </button>
-          </form>
-          <form method="post" action="{% url 'owner_personnel_delete' m.id %}" onsubmit="return confirm('{{ m.full_name }}?')">
-            {% csrf_token %}
-            <button type="submit" style="min-height:40px;padding:8px 12px;border:1px solid #F5B5AE;border-radius:8px;background:#FEE4E2;color:#B42318;cursor:pointer">{% tr "owner.remove" %}</button>
-          </form>
-        </div>
-        {% endif %}
-      </li>
-    {% empty %}
-      <li class="empty">{% tr "owner.dashboard_empty" %}</li>
+  <p>{{ facility.code }}{% if facility.city %} · {{ facility.city }}{% endif %} · {% if is_approved %}{% tr "owner.dashboard_approved" %}{% else %}{% tr "owner.dashboard_pending" %}{% endif %}</p></div>
+  <div class="page-actions">
+    {% if owner.role == "owner" %}<a class="btn hero-action" href="{% url 'owner_facility_new' %}">{% tr "owner.add_facility" %}</a>{% endif %}
+    <a class="btn hero-action" href="{% url 'owner_personnel_new' %}?facility={{ facility.id }}">{% tr "owner.dashboard_add" %}</a>
+  </div>
+</section>
+{% if owner.role == "owner" %}
+<section class="card">
+  <h2>{% tr "owner.facility_list" %}</h2>
+  <ul class="member-list">
+    {% for f in facilities %}
+    <li>
+      <div><strong>{{ f.name }}</strong><div class="muted small">{{ f.code }}{% if f.city %} · {{ f.city }}{% endif %}</div></div>
+      <div>{% if f.is_active and f.approved_at %}<span class="badge badge-ok">{% tr "owner.dashboard_approved" %}</span>{% else %}<span class="badge status-wait">{% tr "owner.dashboard_pending" %}</span>{% endif %}</div>
+      <div>{% if f.id == facility.id %}<span class="muted small">{% tr "owner.current_facility" %}</span>{% else %}<a class="btn btn-secondary btn-sm" href="{% url 'owner_dashboard' %}?facility={{ f.id }}">{% tr "owner.select_facility" %}</a>{% endif %}</div>
+    </li>
     {% endfor %}
   </ul>
-</main>
-</body>
-</html>
+</section>
+{% endif %}
+{% if not is_approved %}<div class="alert alert-warning" role="status">{% tr "owner.dashboard_pending_warn" %}</div>{% endif %}
+<div class="stats-grid">
+  <div class="stat-card stat-blue"><span>{% tr "owner.staff_total" %}</span><strong>{{ members|length }}</strong></div>
+  <div class="stat-card stat-gold"><span>{% tr "owner.staff_pending" %}</span><strong>{{ pending_count }}</strong></div>
+  <div class="stat-card stat-teal"><span>{% tr "owner.staff_active" %}</span><strong>{{ active_count }}</strong></div>
+</div>
+<section class="card owner-roster">
+  <h2>{% tr "owner.dashboard_personnel" %}</h2>
+  {% if members %}
+  <ul class="member-list">
+    {% for m in members %}
+    <li>
+      <div><strong>{{ m.full_name }}</strong><div class="muted small">{% tr_choice "staff_role" m.role m.get_role_display %}{% if m.user.email %} · {{ m.user.email }}{% endif %}</div></div>
+      <div>
+        {% if not m.role_enabled %}<span class="badge status-wait">{% tr "staff.pilot_reserved" %}</span>
+        {% elif m.suspended_at %}<span class="badge badge-declined">{% tr "owner.facility_suspended" %}</span>
+        {% elif m.approval_pending %}<span class="badge status-wait">{% tr "owner.staff_pending" %}</span>
+        {% elif m.activation_required %}<span class="badge status-wait">{% tr "owner.awaiting_invite" %}</span>
+        {% elif not m.credentials_current %}<span class="badge status-wait">{% tr "owner.review_required" %}</span>
+        {% elif m.user.is_active and is_approved %}<span class="badge badge-ok">{% tr "owner.active" %}</span>
+        {% elif m.user.is_active %}<span class="badge status-wait">{% tr "owner.dashboard_pending" %}</span>
+        {% else %}<span class="badge badge-declined">{% tr "owner.disabled" %}</span>{% endif %}
+      </div>
+      {% if m.role in manageable_roles %}
+      {% if not m.user.is_superuser and not m.user.is_staff %}
+      <div class="member-actions">
+        <a class="btn btn-secondary btn-sm" href="{% url 'owner_personnel_edit' m.id %}">{% tr "owner.edit" %}</a>
+        {% if is_approved %}{% if not m.approval_pending or m.suspended_at %}
+        <form method="post" action="{% url 'owner_personnel_toggle' m.id %}">{% csrf_token %}
+          <label>{% tr "owner.suspend_reason" %}<input name="reason" maxlength="500"></label>
+          <button type="submit" class="btn btn-secondary btn-sm">{% if m.user.is_active %}{% tr "owner.deactivate" %}{% else %}{% tr "owner.request_reactivation" %}{% endif %}</button>
+        </form>
+        {% endif %}{% endif %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">{% tr "owner.dashboard_empty" %}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

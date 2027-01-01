@@ -37,6 +37,7 @@ class PatientForm(forms.ModelForm):
     def __init__(self, *args, request_user=None, **kwargs):
         self._request_user = request_user
         super().__init__(*args, **kwargs)
+        self.fields["date_of_birth"].widget.attrs["max"] = timezone.localdate().isoformat()
         for field_name, group in (
             ("sex", "sex"),
             ("consent_status", "consent_status"),
@@ -87,11 +88,11 @@ class PatientForm(forms.ModelForm):
         patient = super().save(commit=False)
 
         if patient.consent_status == Patient.ConsentStatus.GIVEN and not patient.consent_date:
-            patient.consent_date = timezone.now().date()
+            patient.consent_date = timezone.localdate()
 
         # Data sharing consent tracking
         if patient.data_sharing_consent and not patient.data_sharing_consent_date:
-            patient.data_sharing_consent_date = timezone.now().date()
+            patient.data_sharing_consent_date = timezone.localdate()
             if self._request_user and self._request_user.is_authenticated:
                 patient.data_sharing_consent_by = self._request_user
 

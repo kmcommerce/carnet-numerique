@@ -36,11 +36,11 @@ class PatientSignupSerializer(serializers.Serializer):
 
     def validate(self, data):
         phone = data["phone"]
-        patient_code = data["patient_code"].strip()
+        patient_code = data["patient_code"].strip().upper()
 
         try:
             patient = Patient.objects.get(patient_code=patient_code)
-        except Patient.DoesNotExist:
+        except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
             raise serializers.ValidationError({
                 "patient_code": "No record found with that patient code. "
                                 "Check the code on your printed card."
@@ -54,7 +54,7 @@ class PatientSignupSerializer(serializers.Serializer):
             })
 
         # Already registered?
-        if patient.portal_password_hash:
+        if patient.portal_verified_at:
             raise serializers.ValidationError({
                 "patient_code": "This account is already registered. "
                                 "Try logging in, or use 'Forgot password'."
@@ -65,6 +65,7 @@ class PatientSignupSerializer(serializers.Serializer):
 
 
 class PatientVerifyOTPSerializer(serializers.Serializer):
+    challenge = serializers.UUIDField()
     phone = serializers.CharField(max_length=40)
     otp = serializers.CharField(max_length=6)
 
@@ -77,10 +78,10 @@ class PatientVerifyOTPSerializer(serializers.Serializer):
 
         try:
             patient = Patient.objects.get(phone=phone)
-        except Patient.DoesNotExist:
+        except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
             raise serializers.ValidationError({"otp": "Invalid or expired code."})
 
-        if not patient.verify_otp(otp):
+        if not patient.verify_otp(otp, challenge=data["challenge"]):
             raise serializers.ValidationError({"otp": "Invalid or expired code."})
 
         data["patient"] = patient
@@ -100,10 +101,10 @@ class PatientLoginSerializer(serializers.Serializer):
 
         try:
             patient = Patient.objects.get(phone=phone)
-        except Patient.DoesNotExist:
+        except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
             raise serializers.ValidationError({"phone": "Invalid credentials."})
 
-        if not patient.portal_password_hash:
+        if not patient.portal_verified_at or not patient.portal_password_hash:
             raise serializers.ValidationError({
                 "phone": "This account is not yet registered. "
                          "Please sign up using your patient code."
@@ -137,10 +138,10 @@ class PatientPasswordResetConfirmSerializer(serializers.Serializer):
 
         try:
             patient = Patient.objects.get(phone=phone)
-        except Patient.DoesNotExist:
+        except (Patient.DoesNotExist, Patient.MultipleObjectsReturned):
             raise serializers.ValidationError({"otp": "Invalid or expired code."})
 
-        if not patient.verify_otp(otp):
+        if not patient.verify_otp(otp, "reset", data["new_password"]):
             raise serializers.ValidationError({"otp": "Invalid or expired code."})
 
         data["patient"] = patient

@@ -1,0 +1,7 @@
+{% extends "admin_portal/base.html" %}
+{% block content %}
+<h1>Staging invitation</h1><p>{{ staff.full_name }} — {{ staff.user.email }}</p>
+<p>Synthetic testing only. Invite link expires in 24 hours and is single-use; open it in a separate browser profile as the staff member.</p>
+<p><a href="{{ url }}">{{ url }}</a></p>
+<a href="{% url 'admin_portal:staff_list' %}">Back to personnel</a>
+{% endblock %}

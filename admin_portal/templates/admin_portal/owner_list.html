@@ -1,0 +1,23 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Facility owners — Admin{% endblock %}
+{% block content %}
+<h1>Facility owners</h1>
+<p>Verify the owner's identity and contact information independently before approving management access. Record a non-sensitive internal review reference, not an identity document number.</p>
+<div class="card">
+<table class="data-table">
+<thead><tr><th>Owner</th><th>Contact</th><th>Status</th><th>Identity review</th></tr></thead>
+<tbody>
+{% for owner in owners %}
+<tr>
+<td>{{ owner.full_name }}{% if owner.is_test_data %} (TEST){% endif %}</td>
+<td>{{ owner.user.email }}<br>{{ owner.phone }} · {{ owner.city }}</td>
+<td>{% if owner.approved_at %}Approved {{ owner.approved_at|date:"Y-m-d" }}{% else %}Pending{% endif %}</td>
+<td>{% if owner.approved_at %}{{ owner.approved_by }} · {{ owner.verification_reference }}{% else %}
+<form method="post" action="{% url 'admin_portal:owner_approve' owner.id %}">{% csrf_token %}
+<label><input type="checkbox" name="verified" value="yes" required> Identity and contact verified</label>
+<label>Review reference<input name="verification_reference" maxlength="200" required></label>
+<button class="btn btn-primary" type="submit">Approve owner</button></form>{% endif %}</td>
+</tr>
+{% empty %}<tr><td colspan="4">No owner profiles.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

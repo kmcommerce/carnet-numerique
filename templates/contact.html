@@ -36,7 +36,7 @@
             <label for="message">{% tr "contact.message" %}</label>
             <textarea name="message" id="message" rows="6" required></textarea>
         </div>
-        <div style="position: absolute; left: -9999px; opacity: 0;" aria-hidden="true">
+        <div aria-hidden="true" class="cn-honeypot">
             <label for="website">Leave this empty</label>
             <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
         </div>
@@ -59,4 +59,9 @@
     <p class="muted small">{% tr "contact.response_time" %}</p>
 </div>
 
+{% endblock %}
+
+{% block public_social %}
+  {% include "partials/public_social_links.html" only %}
+  <p class="public-social-privacy">{% tr "social.privacy" %}</p>
 {% endblock %}

@@ -1,25 +1,16 @@
 {% extends "base.html" %}
+{% load static %}
 {% load i18n_extras %}
 {% block title %}{% tr "about.title" %} — Carnet Numérique{% endblock %}
 {% block content %}
 
-<style>
-  .about-wrap{max-width:860px;margin:0 auto;padding:8px 0 48px}
-  .about-card{background:#fff;border:1px solid #DCE5E1;border-radius:14px;padding:24px;margin-bottom:16px}
-  .about-card h2{font-size:20px;margin:0 0 10px;color:#0B6E5B}
-  .about-card p{margin:0 0 12px;line-height:1.7}
-  .about-card ul{margin:0;padding-left:20px;line-height:1.8}
-  .about-card li{margin-bottom:8px}
-  .about-tagline{text-align:center;font-weight:600;color:#0B6E5B;margin-top:24px}
-  .about-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-bottom:16px;
-    border-radius:10px;background:#E8F0FA;color:#1D5FA8;border:1px solid #B7CDEB;font-weight:600;text-decoration:none}
-</style>
+<link rel="stylesheet" href="{% static 'css/about.css' %}?v=1">
 
 <div class="about-wrap">
   <a class="about-back" href="/">{% tr "common.back_home" %}</a>
 
   <div class="about-card">
-    <h1 style="margin:0 0 12px">{% tr "about.title" %}</h1>
+    <h1 class="cn-about-heading">{% tr "about.title" %}</h1>
     <p>{% tr "about.intro" %}</p>
   </div>
 
@@ -59,3 +50,5 @@
 </div>
 
 {% endblock %}
+
+{% block public_social %}{% include "partials/public_social_links.html" only %}{% endblock %}

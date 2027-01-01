@@ -2,19 +2,18 @@
 {% block title %}Patients — Admin{% endblock %}
 {% block content %}
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-    <h1 style="margin: 0;">👤 Patients</h1>
-    <a href="/patients/new/" class="btn btn-primary" target="_blank">+ Register new patient ↗</a>
+<div class="page-head">
+    <h1>Patients</h1>
 </div>
 
 <!-- Search + filters -->
-<form method="get" class="card" style="padding: 16px; margin-bottom: 20px;">
-    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 12px; align-items: end;">
-        <div class="field" style="margin: 0;">
+<form method="get" class="card admin-filter-card">
+    <div class="admin-list-filters">
+        <div class="field">
             <label for="q">Search</label>
             <input type="search" name="q" id="q" value="{{ q }}" placeholder="Name, phone, code, CNI…">
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="region">Region</label>
             <select name="region" id="region">
                 <option value="">All</option>
@@ -23,7 +22,7 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="consent">Consent</label>
             <select name="consent" id="consent">
                 <option value="">All</option>
@@ -32,7 +31,7 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="data_sharing">Data sharing</label>
             <select name="data_sharing" id="data_sharing">
                 <option value="">All</option>
@@ -40,7 +39,7 @@
                 <option value="no" {% if selected_data_sharing == 'no' %}selected{% endif %}>Not opted in</option>
             </select>
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="facility">Facility</label>
             <select name="facility" id="facility">
                 <option value="">All</option>
@@ -54,13 +53,13 @@
 </form>
 
 <!-- Result count -->
-<div style="margin-bottom: 12px; color: var(--muted); font-size: 13px;">
+<div class="result-count">
     Showing <strong>{{ patients|length }}</strong> of <strong>{{ total_count }}</strong> patients.
 </div>
 
 <!-- Patient table -->
-<div class="card" style="padding: 0; overflow: hidden;">
-    <table class="data-table" style="margin: 0;">
+<div class="card table-scroll admin-list-table" tabindex="0" role="region" aria-label="Patient results">
+    <table class="data-table">
         <thead>
             <tr>
                 <th>Code</th>
@@ -70,7 +69,7 @@
                 <th>Region</th>
                 <th>Consent</th>
                 <th>Data sharing</th>
-                <th style="text-align: right;">Actions</th>
+                <th class="align-right">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -79,35 +78,35 @@
                     <td><code>{{ p.patient_code }}</code></td>
                     <td>
                         <strong>{{ p.last_name }} {{ p.first_name }}</strong>
-                        {% if p.is_test_data %}<span class="badge badge-test" style="margin-left: 6px;">TEST</span>{% endif %}
+                        {% if p.is_test_data %}<span class="badge badge-test badge-offset">TEST</span>{% endif %}
                     </td>
                     <td>{{ p.phone_display|default:"—" }}</td>
                     <td>{% if p.date_of_birth %}{{ p.date_of_birth|date:"Y-m-d" }}{% else %}—{% endif %}</td>
                     <td>{{ p.get_region_display|default:"—" }}</td>
                     <td>
                         {% if p.consent_status == "given" %}
-                            <span class="badge badge-ok">✓ Given</span>
+                            <span class="badge badge-ok">Given</span>
                         {% elif p.consent_status == "declined" %}
-                            <span class="badge badge-declined">✕ Declined</span>
+                            <span class="badge badge-declined">Declined</span>
                         {% else %}
-                            <span class="badge badge-warning">⚠ Pending</span>
+                            <span class="badge badge-warning">Pending</span>
                         {% endif %}
                     </td>
                     <td>
                         {% if p.data_sharing_consent %}
-                            <span class="badge badge-ok">✓ Yes</span>
+                            <span class="badge badge-ok">Yes</span>
                         {% else %}
-                            <span class="badge" style="background:#f3f4f6; color:#6b7280;">✕ No</span>
+                            <span class="badge badge-neutral">No</span>
                         {% endif %}
                     </td>
-                    <td style="text-align: right; white-space: nowrap;">
+                    <td class="table-actions">
                         <a href="/admin-portal/patients/{{ p.id }}/" class="btn btn-primary btn-sm">Open</a>
-                        <a href="/admin/patients/patient/{{ p.id }}/change/" class="btn btn-secondary btn-sm" target="_blank">Edit ↗</a>
+                        <a href="/admin/patients/patient/{{ p.id }}/change/" class="btn btn-secondary btn-sm" target="_blank">View in Django admin ↗</a>
                     </td>
                 </tr>
             {% empty %}
                 <tr>
-                    <td colspan="8" style="text-align: center; padding: 32px; color: var(--muted);">
+                    <td colspan="8" class="empty-results">
                         No patients match the filters.
                     </td>
                 </tr>

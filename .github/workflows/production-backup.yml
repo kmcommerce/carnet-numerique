@@ -1,0 +1,39 @@
+name: Production backup safety checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        run: bash -n scripts/production_backup.sh scripts/test_production_backup.sh
+      - name: Disposable encryption and failure-path tests (no live access)
+        run: bash scripts/test_production_backup.sh
+      - name: Provision disposable PostgreSQL fixture (hosted runner only)
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo mkdir /opt/carnet-numerique
+          sudo chown "$(id -u):$(id -g)" /opt/carnet-numerique
+          chmod 700 /opt/carnet-numerique
+          cp docker-compose.yml /opt/carnet-numerique/
+          cd /opt/carnet-numerique
+          umask 077
+          printf 'POSTGRES_DB=carnet\nPOSTGRES_USER=carnet\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+          docker compose --project-name carnet-numerique up -d --wait db
+          docker compose --project-name carnet-numerique exec -T db psql -X -v ON_ERROR_STOP=1 -U carnet -d carnet -c "CREATE TABLE synthetic_fixture (id integer PRIMARY KEY); INSERT INTO synthetic_fixture VALUES (1),(2);"
+      - name: Restore a real encrypted PostgreSQL archive, fake cloud upload
+        run: bash scripts/test_production_backup.sh --postgres
+      - name: Remove disposable database
+        if: always()
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ -f /opt/carnet-numerique/.env ]; then
+            cd /opt/carnet-numerique
+            docker compose --project-name carnet-numerique down --volumes
+            rm -f .env
+          fi

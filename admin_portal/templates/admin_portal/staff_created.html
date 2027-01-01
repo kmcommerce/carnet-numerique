@@ -8,14 +8,7 @@
     <p><strong>{{ user.get_full_name }}</strong> (<code>{{ user.username }}</code>) has been created.</p>
     <p>Facility: <strong>{{ facility.name }}</strong></p>
 
-    <div class="alert alert-warning" style="margin: 20px 0;">
-        <strong>⚠️ Temporary password — share this with the staff member now:</strong>
-        <div style="font-size: 20px; font-family: monospace; background: #fff; padding: 12px; border-radius: 6px; margin-top: 8px; letter-spacing: 2px;">
-            {{ temp_password }}
-        </div>
-        <p class="small" style="margin-top: 8px;">This password will not be shown again.</p>
-    </div>
-
+    <p>Pending administrator approval. Staff will receive a personal invitation after approval; no temporary password is issued.</p>
     <p><a href="/admin-portal/staff/" class="btn btn-primary">← Back to staff list</a></p>
 </div>
 

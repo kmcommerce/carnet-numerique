@@ -1,0 +1,12 @@
+{% load i18n_extras %}
+<nav class="public-social" aria-label="{% if bilingual %}Follow us / Suivez-nous{% else %}{% tr 'social.follow' %}{% endif %}">
+  <span class="public-social-label">{% if bilingual %}<span lang="en">Follow us</span> / <span lang="fr">Suivez-nous</span>{% else %}{% tr "social.follow" %}{% endif %}</span>
+  <div class="public-social-links">
+    <a class="public-social-link public-social-facebook" href="https://www.facebook.com/profile.php?id=61597753061818" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="{% if bilingual %}Facebook (opens in a new tab / nouvel onglet){% else %}{% tr 'social.facebook_label' %}{% endif %}">
+      Facebook <span aria-hidden="true">↗</span>
+    </a>
+    <a class="public-social-link public-social-instagram" href="https://www.instagram.com/carnetnumerique.cm/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="{% if bilingual %}Instagram (opens in a new tab / nouvel onglet){% else %}{% tr 'social.instagram_label' %}{% endif %}">
+      Instagram <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+</nav>

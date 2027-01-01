@@ -6,7 +6,7 @@ and assert that none of the PII appears in the output.
 """
 from django.test import TestCase
 from django.utils import timezone
-from datetime import date
+from datetime import date, datetime, timezone as dt_timezone
 from patients.models import Patient
 from facilities.models import Facility, Region
 from visits.models import Visit
@@ -48,7 +48,7 @@ class AnonymizationTests(TestCase):
         self.visit = Visit.objects.create(
             patient=self.patient,
             facility=self.facility,
-            visit_date=timezone.now(),
+            visit_date=datetime(2026, 12, 15, 10, tzinfo=dt_timezone.utc),
             diagnosis="Paludisme simple",
             notes="Patient's brother Jean was here",
             is_test_data=True,

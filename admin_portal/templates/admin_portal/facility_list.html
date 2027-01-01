@@ -1,16 +1,17 @@
 {% extends "admin_portal/base.html" %}
+{% load i18n_extras %}
 {% block title %}Facilities — Admin{% endblock %}
 {% block content %}
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-    <h1 style="margin: 0;">🏥 Facilities</h1>
+<div class="admin-list-heading">
+    <h1 class="admin-list-title">Facilities</h1>
     <a href="/admin-portal/facilities/create/" class="btn btn-primary">+ Create facility</a>
 </div>
 
 <!-- Filters -->
-<form method="get" class="card" style="padding: 16px; margin-bottom: 20px;">
-    <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end;">
-        <div class="field" style="margin: 0;">
+<form method="get" class="card admin-filter-card">
+    <div class="admin-list-filters">
+        <div class="field">
             <label for="region">Region</label>
             <select name="region" id="region">
                 <option value="">All regions</option>
@@ -19,12 +20,13 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="field" style="margin: 0;">
+        <div class="field">
             <label for="status">Status</label>
             <select name="status" id="status">
                 <option value="">All statuses</option>
                 <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active only</option>
                 <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Pending approval only</option>
+                <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>{% tr "owner.facility_suspended" %}</option>
             </select>
         </div>
         <button type="submit" class="btn btn-primary">Apply</button>
@@ -32,8 +34,8 @@
 </form>
 
 <!-- Facility table -->
-<div class="card" style="padding: 0; overflow: hidden;">
-    <table class="data-table" style="margin: 0;">
+<div class="card table-scroll admin-list-table" tabindex="0" role="region" aria-label="Facility results">
+    <table class="data-table">
         <thead>
             <tr>
                 <th>Facility</th>
@@ -42,7 +44,7 @@
                 <th>Visits</th>
                 <th>Status</th>
                 <th>Approved</th>
-                <th style="text-align: right;">Actions</th>
+                <th class="align-right">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -51,13 +53,16 @@
                     <td>
                         <strong>{{ f.name }}</strong><br>
                         <code class="small">{{ f.code }}</code>
+                        {% if f.authorization_reference %}<br>{{ f.authorization_authority }} · {{ f.authorization_reference }}{% endif %}
+                        {% if f.additional_owner %}<br><span class="muted small">{% tr "owner.submitted_by" %}: {{ f.additional_owner.get_full_name|default:f.additional_owner.username }}</span>{% endif %}
                     </td>
                     <td>{{ f.get_region_display|default:"—" }}</td>
                     <td>{{ f.patient_count }}</td>
                     <td>{{ f.visit_count }}</td>
                     <td>
-                        {% if f.is_active %}
+                        {% if f.is_active and f.approved_at %}
                             <span class="badge badge-ok">✓ Active</span>
+                        {% elif f.approved_at %}<span class="badge badge-declined">{% tr "owner.facility_suspended" %}</span>
                         {% else %}
                             <span class="badge badge-warning">⚠ Pending</span>
                         {% endif %}
@@ -70,16 +75,18 @@
                             <span class="muted">—</span>
                         {% endif %}
                     </td>
-                    <td style="text-align: right; white-space: nowrap;">
+                    <td class="table-actions">
                         <a href="/admin-portal/facilities/{{ f.id }}/edit/" class="btn btn-secondary btn-sm">Edit</a>
                         {% if f.is_active %}
-                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/deactivate/" style="display: inline;" onsubmit="return confirm('Deactivate {{ f.name }}? Staff will not be able to record visits here.');">
+                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/deactivate/" data-confirm="Deactivate {{ f.name }}? Staff will not be able to record visits here." class="inline-form">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-secondary btn-sm" style="color: var(--danger);">Deactivate</button>
+                                <button type="submit" class="btn btn-secondary btn-sm danger-text">Deactivate</button>
                             </form>
                         {% else %}
-                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/approve/" style="display: inline;">
+                            <form method="post" action="/admin-portal/facilities/{{ f.id }}/approve/" class="inline-form">
                                 {% csrf_token %}
+                                <label><input type="checkbox" name="verified" value="yes" required> Authorization checked</label>
+                                <input name="verification_reference" placeholder="Review reference" maxlength="200" required>
                                 <button type="submit" class="btn btn-primary btn-sm">Approve</button>
                             </form>
                         {% endif %}
@@ -87,7 +94,7 @@
                 </tr>
             {% empty %}
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 32px; color: var(--muted);">
+                    <td colspan="7" class="empty-results">
                         No facilities found. <a href="/admin-portal/facilities/create/">Create the first one</a>.
                     </td>
                 </tr>

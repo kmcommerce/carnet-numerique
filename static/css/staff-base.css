@@ -1,0 +1,6 @@
+.offline-chip { display:inline-flex; align-items:center; min-height:28px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+      .offline-chip--offline { background:#FEF3C7; color:#B45309; }
+      .offline-chip--syncing { background:#E8F0FA; color:#1D5FA8; }
+      .offline-chip--error   { background:#FEE4E2; color:#B42318; }
+      .offline-chip--warn    { background:#FEF3C7; color:#B45309; }
+      .offline-chip[hidden]  { display:none !important; }

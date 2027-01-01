@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Staff
 from facilities.models import Facility
-from patients.models import Patient
+from patients.models import Patient, PatientAccess
 from prescriptions.models import Prescription
 from vaccinations.models import Vaccination
 from visits.models import Visit
@@ -25,13 +25,14 @@ class PatientSnapshotTests(APITestCase):
             first_name="Snap", last_name="Patient", phone="699000555",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=self.patient, facility=self.facility)
         self.visit = Visit.objects.create(
             patient=self.patient, facility=self.facility, staff=self.user,
             visit_date=timezone.now(), notes="snap notes", diagnosis="Malaria",
         )
         Prescription.objects.create(visit=self.visit, drug_name="Paracetamol",
                                     dosage="500mg", duration_days=3)
-        Vaccination.objects.create(patient=self.patient, vaccine_name="BCG",
+        Vaccination.objects.create(patient=self.patient, visit=self.visit, vaccine_name="BCG",
                                    date_given=timezone.now().date(), dose_number=1)
 
     def test_snapshot_requires_auth(self):
@@ -62,8 +63,11 @@ class OfflineReadShellTests(TestCase):
         r = self.client.get("/sw.js")
         body = r.content.decode()
         self.assertIn("/offline/patient/", body)
-        self.assertIn("carnet-shell-v2", body)
+        self.assertIn("carnet-shell-v9", body)
+        self.assertIn("X-Carnet-Offline-Shell", body)
+        self.assertIn("SHELL_PATHS.map", body)
 
+    @override_settings(OFFLINE_MANAGED_DEVICES=True)
     def test_pages_include_capture_hooks_and_cache_script(self):
         user = get_user_model().objects.create_user(username="cap-user", password="x")
         facility = Facility.objects.create(
@@ -76,15 +80,21 @@ class OfflineReadShellTests(TestCase):
             first_name="Cap", last_name="Patient", phone="699000666",
             consent_status="given",
         )
+        PatientAccess.objects.create(patient=patient, facility=facility)
         self.client.cookies["django_language"] = "en"
         self.client.force_login(user)
 
+        from common.models import OfflineDevice
+        from common.vault import device_digest
+        self.client.cookies["carnet_device"] = "synthetic-cache-device"
+        OfflineDevice.objects.create(user=user, facility=facility, label="QA",
+            token_digest=device_digest("synthetic-cache-device"), approved=True)
         r = self.client.get("/home/")
         home_body = r.content.decode()
         self.assertIn("js/read-cache", home_body)
-        self.assertIn("captureRecentPatients", home_body)
+        self.assertIn("js/staff-home.js", home_body)
 
         r = self.client.get(f"/patients/{patient.id}/")
         detail_body = r.content.decode()
-        self.assertIn("capturePatientSnapshot", detail_body)
-        self.assertIn(str(patient.id), detail_body)
+        self.assertIn("js/patient-detail.js", detail_body)
+        self.assertIn(f'data-cache-patient-id="{patient.id}"', detail_body)

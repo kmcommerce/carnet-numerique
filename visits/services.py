@@ -1,6 +1,8 @@
+from common.idempotency import receipt
 from django.db import IntegrityError, transaction
 
 from accounts.models import Staff
+from common.permissions import can_access_visit, can_use_clinical_api, patient_queryset, test_mode, role_allows, clinical_staff
 from facilities.models import Facility
 from patients.models import Patient
 from labs.models import LabResult
@@ -11,7 +13,16 @@ from .models import Visit
 from .serializers import VisitWriteSerializer
 
 
+@receipt("visit", Visit)
 def create_visit_idempotent(user, payload, client_uuid=None):
+    if not can_use_clinical_api(user):
+        return {"status": "error", "visit": None, "errors": {"_": ["Active clinical staff required."]}, "http_status": 403}
+
+    def replay(existing):
+        if not can_access_visit(user, existing):
+            return {"status": "error", "visit": None, "errors": {"client_uuid": ["Visit unavailable."]}, "http_status": 403}
+        return {"status": "replayed", "visit": existing, "errors": None}
+
     if client_uuid is not None:
         existing = (
             Visit.objects.filter(client_uuid=client_uuid)
@@ -19,15 +30,23 @@ def create_visit_idempotent(user, payload, client_uuid=None):
             .first()
         )
         if existing:
-            return {"status": "replayed", "visit": existing, "errors": None}
+            return replay(existing)
 
     write = VisitWriteSerializer(data=payload)
     if not write.is_valid():
         return {"status": "error", "visit": None, "errors": write.errors}
     data = write.validated_data
+    staff = clinical_staff(user)
+    if not user.is_superuser and staff and staff.role == "nurse":
+        if data.get("diagnosis") or data.get("prescriptions"):
+            return {"status": "error", "visit": None, "http_status": 403,
+                    "errors": {"_": ["Nursing encounters may contain nursing notes and vaccinations, not diagnoses or prescriptions."]}}
+
+        if any(not lab.get("reported_source") or not lab.get("result_value") for lab in data.get("lab_results", [])):
+            return {"status": "error", "visit": None, "errors": {"lab_results": ["Nursing intake requires an existing result and its source."]}}
 
     try:
-        patient = Patient.objects.get(pk=data["patient_id"])
+        patient = patient_queryset(user).get(pk=data["patient_id"])
     except Patient.DoesNotExist:
         return {"status": "error", "visit": None, "errors": {"patient_id": ["Patient not found."]}}
 
@@ -36,7 +55,7 @@ def create_visit_idempotent(user, payload, client_uuid=None):
     except Facility.DoesNotExist:
         return {"status": "error", "visit": None, "errors": {"facility_id": ["Facility not found."]}}
 
-    if not facility.is_active:
+    if not facility.is_active or not facility.approved_at or facility.is_test_data != test_mode(user):
         return {"status": "error", "visit": None,
                 "errors": {"facility_id": ["This facility is not yet approved for visit recording."]},
                 "http_status": 403}
@@ -78,6 +97,7 @@ def create_visit_idempotent(user, payload, client_uuid=None):
                     result_value=lab.get("result_value", ""),
                     unit=lab.get("unit", ""),
                     result_date=lab.get("result_date"),
+                    reported_source=lab.get("reported_source", ""),
                     notes=lab.get("notes", ""),
                     is_test_data=visit.is_test_data,
                 )
@@ -92,9 +112,9 @@ def create_visit_idempotent(user, payload, client_uuid=None):
                     is_test_data=visit.is_test_data,
                 )
     except IntegrityError:
-        existing = Visit.objects.filter(client_uuid=client_uuid).first()
+        existing = Visit.objects.filter(client_uuid=client_uuid).first() if client_uuid else None
         if existing:
-            return {"status": "replayed", "visit": existing, "errors": None}
+            return replay(existing)
         raise
 
     return {"status": "created", "visit": visit, "errors": None}

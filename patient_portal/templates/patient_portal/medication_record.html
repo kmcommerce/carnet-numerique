@@ -1,0 +1,31 @@
+{% extends "patient_portal/base.html" %}
+{% block title %}{% if request.LANGUAGE_CODE == 'fr' %}Médicaments enregistrés{% else %}Medication record{% endif %} — Carnet Numérique{% endblock %}
+{% block content %}
+<div class="hero">
+  <h1>{% if request.LANGUAGE_CODE == 'fr' %}Médicaments enregistrés{% else %}Medication record{% endif %}</h1>
+  <p>{{ visit.facility.name }} · {{ visit.visit_date|date:"d/m/Y" }}</p>
+</div>
+<div class="card">
+  <p><strong>{{ patient.first_name }} {{ patient.last_name }}</strong></p>
+  {% if visit.staff and visit.staff.get_full_name %}
+  <p>{% if request.LANGUAGE_CODE == 'fr' %}Consultation enregistrée par{% else %}Visit recorded by{% endif %}: {{ visit.staff.get_full_name }}</p>
+  {% endif %}
+  {% for medication in medications %}
+  <div class="cn-clinical-row">
+    <h2>{{ medication.drug_name }}</h2>
+    <p>{% if request.LANGUAGE_CODE == 'fr' %}Posologie{% else %}Dosage{% endif %}: {{ medication.dosage|default:"—" }}</p>
+    {% if medication.duration_days %}<p>{% if request.LANGUAGE_CODE == 'fr' %}Durée (jours){% else %}Duration (days){% endif %}: {{ medication.duration_days }}</p>{% endif %}
+    {% if medication.notes %}<p>{% if request.LANGUAGE_CODE == 'fr' %}Instructions enregistrées{% else %}Recorded instructions{% endif %}: {{ medication.notes }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+<div class="card">
+  {% if request.LANGUAGE_CODE == 'fr' %}
+  <p><strong>Copie informative du dossier médical.</strong> Ce document ne remplace pas une ordonnance signée et validée. Présentez l'ordonnance originale lorsque nécessaire. Ne partagez pas vos identifiants de connexion.</p>
+  <a href="{% url 'patient_portal:dashboard' %}" class="btn btn-primary">Retour au dossier</a>
+  {% else %}
+  <p><strong>Informational medical record copy.</strong> This does not replace a signed, validated prescription. Present the original prescription when required. Do not share your login credentials.</p>
+  <a href="{% url 'patient_portal:dashboard' %}" class="btn btn-primary">Back to medical record</a>
+  {% endif %}
+</div>
+{% endblock %}
